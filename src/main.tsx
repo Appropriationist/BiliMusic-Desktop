@@ -8,6 +8,7 @@ import {FloatingLyricsWindow} from './features/lyrics/FloatingLyricsWindow'
 import {installAuxiliaryIconTheme} from './services/extensionIconTheme'
 import {installTextScale} from './services/textScale'
 import {installMainWindowRuntime} from './app/mainWindowRuntime'
+import {installAccent} from './services/accent'
 import {StrictMode, useEffect} from 'react'
 import {installStartupDiagnostics} from './services/diagnostics'
 import {createRoot} from 'react-dom/client'
@@ -61,6 +62,10 @@ function DiagnosticBoot() {
 const stopTextScale = installTextScale()
 import.meta.hot?.dispose(stopTextScale)
 const stopRuntime = floating || tray ? installAccountQueryScope(queryClient) : installMainWindowRuntime(queryClient)
+// Applies the stored accent to `:root` before anything themed is painted. Runs for
+// the auxiliary windows too, so the tray panel and the floating lyrics follow the
+// user's choice without their own plumbing.
+installAccent()
 const stopAuxiliaryIcons = floating || tray ? installAuxiliaryIconTheme() : undefined
 if (stopAuxiliaryIcons) import.meta.hot?.dispose(stopAuxiliaryIcons)
 import.meta.hot?.dispose(stopRuntime)

@@ -1,4 +1,4 @@
-﻿import {ConfirmRemovalDialog} from '../shared/ConfirmRemovalDialog'
+import {ConfirmRemovalDialog} from '../shared/ConfirmRemovalDialog'
 import {ThemeControlIcon} from '../shared/ThemeControlIcon'
 import {isTopOverlay} from '../shared/overlayStack'
 import {useOverlayDismiss} from '../shared/useOverlayDismiss'
@@ -45,12 +45,13 @@ import {FeedbackProvider} from '../features/settings/FeedbackSettings'
 import {hydrateVisibleTracks} from '../features/sync/librarySync'
 import {LyricsBackdrop} from '../features/lyrics/LyricsBackdrop'
 import {setImmersiveWindow} from '../services/immersiveWindow'
-import {useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent} from 'react'
+import {useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SyntheticEvent} from 'react'
 import {useVisibilityRules} from '../services/contentVisibility'
 import {currentDisplayVersion} from '../shared/version'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 import {Download, UserRound, X, ArrowLeft, ArrowDownUp, Check, ChevronDown, ChevronRight, Heart, Home, Library, ListFilter, ListMusic, ListPlus, LoaderCircle, Trash2, Pause, Play, Plus, Search, SkipBack, SkipForward, Sparkles, Volume2, Waves, Sun, Moon} from '../shared/icons'
 import {reloadCurrentAudioSource, startPlaybackOnLaunch, usePlayerStore} from '../features/player/playerStore'
+import {useWallpaperStore} from '../services/playerWallpaper'
 import {installTrayBridge} from '../features/player/trayBridge'
 import {QualityPicker} from '../features/player/QualityPicker'
 import {setFloatingLyrics, useFloatingLyrics} from '../services/floatingLyrics'
@@ -488,6 +489,7 @@ export function App() {
     />
   )
   const current = usePlayerStore(state => state.current)
+  const wallpaper = useWallpaperStore(state => state.wallpaper)
   useEffect(() => {
     if (!inDesktopShell || current?.source.provider !== 'bilibili' || current.partCount || current.resolveParts) return
     const epoch = accountEpoch()
@@ -1260,11 +1262,23 @@ export function App() {
             </div>
             <RetainedStagePage key={`home:${pageAccount}`} active={homeActive} swipe>
               <section className="hero">
-                {current?.coverUrl && (
+                {/*
+                  Background layer: the user's wallpaper when there is one, the
+                  album art otherwise.
+
+                  Same element either way, so nothing in the layout moves — a
+                  wallpaper is the existing ambient layer with a different picture,
+                  dimmed to keep the lyrics and controls readable on top.
+                */}
+                {wallpaper.image ? (
+                  <div className="hero-ambient hero-wallpaper" aria-hidden="true" style={{'--wallpaper-strength': wallpaper.strength} as CSSProperties}>
+                    <img src={wallpaper.image} alt="" decoding="async" />
+                  </div>
+                ) : current?.coverUrl ? (
                   <div className="hero-ambient" aria-hidden="true">
                     <img src={current.coverUrl.replace(/^(?:http:)?\/\//, 'https://')} alt="" decoding="async" referrerPolicy="no-referrer" />
                   </div>
-                )}
+                ) : null}
                 <div className="hero-copy">
                   <div className="hero-summary">
                     <span className="eyebrow coral">{current ? 'NOW PLAYING' : 'YOUR MUSIC SPACE'}</span>

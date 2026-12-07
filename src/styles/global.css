@@ -629,3 +629,157 @@ button:disabled{cursor:default;opacity:.45}
   .close-confirm-backdrop,
   .close-confirm { animation: none; }
 }
+
+/* ---- Accent swatches ----
+   One row of round colour chips. The selected one carries a ring rather than a
+   border, so its size does not change when picked — a chip that jumps by a pixel
+   is the kind of thing that makes a picker feel cheap. */
+.accent-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.accent-swatch {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  cursor: pointer;
+  box-shadow: 0 0 0 0 transparent;
+  transition: box-shadow 140ms ease, transform 140ms ease;
+}
+
+.accent-swatch:hover {
+  transform: scale(1.1);
+}
+
+.accent-swatch.selected {
+  /* The ring sits outside the chip, so the chip itself never resizes. */
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--swatch);
+}
+
+.accent-swatch:focus-visible {
+  outline: 2px solid var(--swatch);
+  outline-offset: 3px;
+}
+
+@media (max-width: 620px) {
+  .accent-options {
+    justify-content: flex-start;
+  }
+}
+
+/* ---- Player wallpaper ----
+   The same layer as the album-art ambient, with a user picture instead.
+
+   Legibility is the constraint: lyrics and controls sit on top of this, so the
+   picture is dimmed to `--wallpaper-strength` (set from the settings slider) and
+   desaturated a little. It fills the whole hero rather than the elliptical mask the
+   artwork uses, because a chosen picture is the subject, not a tint behind one. */
+.hero-ambient.hero-wallpaper {
+  inset: 0;
+  opacity: var(--wallpaper-strength, .32);
+  filter: saturate(.9);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
+}
+
+.hero-ambient.hero-wallpaper img {
+  object-fit: cover;
+  /* A slight scale hides the soft edge a downscaled picture can show when it is
+     stretched across a wide window. */
+  transform: scale(1.04);
+}
+
+/* Light themes need less dimming for the same picture to stay readable: the text
+   on top is dark, so a bright background is the risk, not a dark one. */
+:root[data-theme='light'] .hero-ambient.hero-wallpaper {
+  opacity: calc(var(--wallpaper-strength, .32) * 0.8);
+}
+
+/* ---- Wallpaper settings ---- */
+.wallpaper-preview {
+  width: 100%;
+  height: 92px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--panel-raised) center / cover no-repeat;
+  border: 1px solid var(--line);
+}
+
+.wallpaper-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.wallpaper-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  color: var(--ink);
+  background: var(--panel-raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: var(--text-11-5);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wallpaper-actions button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--cyan) 40%, var(--line));
+}
+
+.wallpaper-actions button.danger {
+  color: color-mix(in srgb, var(--coral) 86%, var(--ink));
+}
+
+.wallpaper-strength {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  color: var(--muted);
+  font-size: var(--text-11-5);
+}
+
+.wallpaper-strength input[type='range'] {
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.wallpaper-strength input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--cyan) var(--range-fill, 0%), var(--range-track) var(--range-fill, 0%));
+}
+
+.wallpaper-strength input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -3.5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cyan);
+}
+
+.wallpaper-note {
+  margin: 0;
+  color: var(--faint);
+  font-size: var(--text-11);
+}

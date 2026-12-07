@@ -3,6 +3,18 @@
   --range-track: #314653;
   --playing-row-surface: color-mix(in srgb, var(--cyan) 7%, transparent);
   --playing-mark-surface: color-mix(in srgb, var(--cyan) 12%, var(--panel-raised));
+  /*
+    The accent, per colour scheme.
+
+    `--cyan` is the app's one primary colour — the name is historical, the variable
+    is what every play button, active tab, focus ring and progress fill reads. It
+    resolves through the accent pair so choosing a theme is setting one value rather
+    than overriding each rule.
+
+    Two values, not one: a hue that reads on a dark panel is too bright on a
+    near-white one, so the light value is darkened rather than reused.
+  */
+  --cyan: var(--plugin-accent-dark, #3fc4d4);
 }
 :root[data-theme="light"] {
   color-scheme: light; color: #233346; background: #f2f5fa;

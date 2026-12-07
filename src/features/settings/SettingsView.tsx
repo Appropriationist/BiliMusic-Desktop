@@ -20,11 +20,13 @@ import {ResumeSettings} from './ResumeSettings'
 import {SyncSettings} from '../sync/SyncSettings'
 import {isMobile, isIOS, isOHOS, isAndroid} from '../../services/platform'
 import {AndroidDownloadDestinationField} from '../downloads/AndroidDownloadDestination'
-import {Cloud, Download, FolderOpen, HardDrive, LoaderCircle, Moon, Sun} from '../../shared/icons'
+import {Cloud, Download, FolderOpen, HardDrive, LoaderCircle, Moon, Palette, Sun} from '../../shared/icons'
 import {SettingsDisclosure} from './SettingsDisclosure'
 import {systemThemeSupported, useThemeStore} from '../../services/theme'
 import {ThemeSystemIcon} from '../../shared/ThemeSystemIcon'
-import {useEffect, useState} from 'react'
+import {accents, useAccentStore} from '../../services/accent'
+import {WallpaperSettings} from './WallpaperSettings'
+import {useEffect, useState, type CSSProperties} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {commandErrorMessage, inDesktopShell} from '../../services/desktopApi'
 import {chooseDownloadDirectory, getDownloadDirectory} from '../../services/settings'
@@ -35,7 +37,10 @@ export function SettingsView({embedded = false, onOpenExtensions, onOpenPluginSe
   const reveal = useSyncAttention(state => state.reveal)
   const themePreference = useThemeStore(state => state.preference),
     setTheme = useThemeStore(state => state.setTheme),
+    currentTheme = useThemeStore(state => state.theme),
     followsSystem = systemThemeSupported()
+  const accent = useAccentStore(state => state.accent),
+    setAccent = useAccentStore(state => state.setAccent)
   const desktopDownloadDirectory = !isMobile && inDesktopShell
   const [downloadDirectory, setDownloadDirectory] = useState('')
   const [loading, setLoading] = useState(true),
@@ -94,6 +99,38 @@ export function SettingsView({embedded = false, onOpenExtensions, onOpenPluginSe
               )}
             </div>
           </div>
+          {/*
+            Accent colour, separate from light/dark.
+
+            The two are orthogonal: someone may want a dark app in violet, and asking
+            them to pick "a theme" that bundles both would force a choice they did not
+            want to make. Each swatch shows the colour at the value it takes in the
+            current scheme, so picking one is not a guess about how it will look.
+          */}
+          <div className="settings-card">
+            <div className="settings-icon">
+              <Palette />
+            </div>
+            <div>
+              <strong>强调色</strong>
+              <small>按钮、进度条、选中状态的色调</small>
+            </div>
+            <div className="accent-options" role="group" aria-label="强调色">
+              {accents.map(entry => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  className={accent === entry.id ? 'accent-swatch selected' : 'accent-swatch'}
+                  style={{'--swatch': currentTheme === 'light' ? entry.light : entry.dark} as CSSProperties}
+                  aria-label={entry.label}
+                  aria-pressed={accent === entry.id}
+                  title={entry.label}
+                  onClick={() => setAccent(entry.id)}
+                />
+              ))}
+            </div>
+          </div>
+          <WallpaperSettings />
           <TextSizeSettings />
           <PluginThemeSetting />
           <PluginIconThemeSetting />
