@@ -28,14 +28,23 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
   return {...release, status: !release.available ? 'unsupported' : order > 0 ? 'available' : order < 0 ? 'ahead' : 'current'}
 }
 export async function openUpdateDownload() {
-  if (!downloadPage) return
+  // Same reasoning as the release notes below: the command is what this function
+  // is for, and an unset address is the backend's problem, not a reason to send
+  // nothing at all.
   if (isTauri()) await invoke('app_open_download_page')
-  else window.open(downloadPage, '_blank', 'noopener,noreferrer')
+  else if (downloadPage) window.open(downloadPage, '_blank', 'noopener,noreferrer')
 }
 export async function openUpdateReleaseNotes() {
-  if (!releaseNotesPage) return
+  /*
+    Let the backend decide where the release notes live.
+
+    The early return on an empty `releaseNotesPage` meant this did nothing at all
+    while the addresses are unset — the command was never sent, so the shell could
+    not even show its own fallback. The command is the one thing this function is
+    for; whether a URL is known is the backend's business.
+  */
   if (isTauri()) await invoke('app_open_release_notes')
-  else window.open(releaseNotesPage, '_blank', 'noopener,noreferrer')
+  else if (releaseNotesPage) window.open(releaseNotesPage, '_blank', 'noopener,noreferrer')
 }
 // Shared by both shells. Downloads survive leaving settings; only one operation runs at a time.
 export const useUpdateStore = create<UpdateState>(() => ({phase: 'idle', error: '', notice: '', received: 0}))

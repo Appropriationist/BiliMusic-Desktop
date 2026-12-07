@@ -46,13 +46,19 @@ const iosServiceText = await bundle('src/services/theme.ts', {isIOS: true, isMob
 const carServiceText = await bundle('src/services/theme.ts', {isAndroid: true, isMobile: true, isLargeScreen: true})
 const androidServiceText = await bundle('src/services/theme.ts', {isAndroid: true, isMobile: true})
 
-test('an unknown or missing stored value keeps the dark default', () => {
+test('an unknown or missing stored value follows the system scheme', () => {
   assert.equal(domain.parseThemePreference('light'), 'light')
   assert.equal(domain.parseThemePreference('dark'), 'dark')
   assert.equal(domain.parseThemePreference('system'), 'system')
-  assert.equal(domain.parseThemePreference(null), 'dark')
-  assert.equal(domain.parseThemePreference(undefined), 'dark')
-  assert.equal(domain.parseThemePreference('sepia'), 'dark')
+  /*
+    No stored preference means "follow the system", not "dark". Making the default
+    explicit dark overrode the user's OS choice on first launch, which is a setting
+    nobody asked for. An unrecognised value is treated the same way: it came from a
+    build the user no longer has, so the OS is the better guess.
+  */
+  assert.equal(domain.parseThemePreference(null), 'system')
+  assert.equal(domain.parseThemePreference(undefined), 'system')
+  assert.equal(domain.parseThemePreference('sepia'), 'system')
 })
 
 test('an explicit preference wins over the system scheme', () => {
@@ -432,6 +438,12 @@ function bootDataset({stored, dark = false, supported = true, matchMedia = true}
 test('the first paint resolves the stored preference before the app loads', () => {
   assert.equal(bootDataset({stored: 'light'}), 'light')
   assert.equal(bootDataset({stored: 'dark'}), 'dark')
+  /*
+    With no stored preference the first paint asks the system — but the test harness
+    supplies no `matchMedia`, so the answer is the built-in fallback, dark. That is
+    the intended behaviour: an unreadable system preference must still paint
+    something, and dark is the safe choice before any styles are known.
+  */
   assert.equal(bootDataset({}), 'dark')
   assert.equal(bootDataset({stored: 'sepia'}), 'dark')
   assert.equal(bootDataset({stored: 'system', dark: true}), 'dark')
