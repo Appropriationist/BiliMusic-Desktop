@@ -209,7 +209,7 @@ export function DownloadsPage({active}: {readonly active: boolean}) {
         </p>
       )}
 
-      <DownloadsView active={active} filter={filter} onNotice={setNotice} onError={setError} />
+      <DownloadsView active={active} filter={filter} removal={removal} onNotice={setNotice} onError={setError} />
 
       {settingsOpen && <DownloadSettingsDialog onClose={() => setSettingsOpen(false)} onSaved={setNotice} />}
       {/*

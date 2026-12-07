@@ -27,7 +27,7 @@ const statusName: Record<DownloadRecord['status'], string> = {
   downloading: '下载中'
 }
 
-export function DownloadsView({active = true, filter = 'all', onNotice, onError}: {active?: boolean; filter?: 'all' | 'completed' | 'active'; onNotice?: (message: string) => void; onError?: (message: string) => void} = {}) {
+export function DownloadsView({active = true, filter = 'all', removal, onNotice, onError}: {active?: boolean; filter?: 'all' | 'completed' | 'active'; removal?: ReturnType<typeof useDownloadRemoval>; onNotice?: (message: string) => void; onError?: (message: string) => void} = {}) {
   const {batch, busy, cancelled, cancel} = useDownloadBatch()
   const [error, setError] = useState('')
   const [exporting, setExporting] = useState(false)
@@ -72,7 +72,16 @@ export function DownloadsView({active = true, filter = 'all', onNotice, onError}
         ? allRows.filter(row => row.status === 'queued' || row.status === 'downloading')
         : allRows
     : allRows
-  const removal = useDownloadRemoval(downloads.data || [])
+  /*
+    The page's removal state when it has one.
+
+    The page renders the category strip and the bulk button above this list, so it
+    has to be the same object the rows read — two independent useDownloadRemoval`n    calls meant 批量管理 toggled one while the rows answered to the other, and the
+    button looked broken. The hook still runs here when no state is passed, so the
+    component works standalone.
+  */
+  const ownRemoval = useDownloadRemoval(downloads.data || [])
+  const removalState = removal ?? ownRemoval
   const loading = downloads.isLoading || Boolean(downloads.data && !rows)
   const list = useRef<HTMLDivElement>(null)
   const rendered = useListRows(rows || [], `downloads:${filter}`, {active, manualFallback: true})
@@ -108,8 +117,14 @@ export function DownloadsView({active = true, filter = 'all', onNotice, onError}
   }
   return (
     <section className="downloads-view library-tab-content">
-      {/* No header here: the page owns the title, counts, categories and bulk bar. */}
-      <DownloadSelectionControls removal={removal} />
+      {/*
+        No selection controls here.
+
+        The page owns bulk mode: it has the category strip and one 批量管理 button,
+        and it holds the removal state the rows read. A second control inside the
+        list kept its own state, so pressing 批量管理 on the page changed nothing —
+        the rows were answering to a different object.
+      */}
       {batch && (
         <div className="batch-message" role="status">
           {busy ? (cancelled ? '正在停止' : '批量下载中') : cancelled ? '已停止' : '批量下载完成'} · 成功 {batch.completed} / {batch.total} · 跳过 {batch.skipped} · 失败 {batch.failures.length}
@@ -153,19 +168,19 @@ export function DownloadsView({active = true, filter = 'all', onNotice, onError}
             const retryable = canRetryDownload(item)
             const status = retryable ? commandErrorMessage(item.errorMessage, statusName[item.status]) : statusName[item.status]
             const detail = downloadFormat(item.targetPath) + ' · ' + formatBytes(item.receivedBytes) + (item.totalBytes ? ' / ' + formatBytes(item.totalBytes) : '')
-            const selecting = removal.selecting && canRemove
+            const selecting = removalState.selecting && canRemove
             // The row only becomes an interactive checkbox in selection mode, so its
             // ARIA role and handlers are supplied conditionally as a props object.
             const selectionProps = selecting
               ? {
                   role: 'checkbox' as const,
-                  'aria-checked': removal.ids.has(item.id),
+                  'aria-checked': removalState.ids.has(item.id),
                   tabIndex: 0,
-                  onClick: () => removal.toggle(item.id),
+                  onClick: () => removalState.toggle(item.id),
                   onKeyDown: (event: ReactKeyboardEvent) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault()
-                      removal.toggle(item.id)
+                      removalState.toggle(item.id)
                     }
                   }
                 }
@@ -174,10 +189,10 @@ export function DownloadsView({active = true, filter = 'all', onNotice, onError}
               <article
                 className="download-row"
                 key={item.id}
-                data-download-selected={(selecting && removal.ids.has(item.id)) || undefined}
+                data-download-selected={(selecting && removalState.ids.has(item.id)) || undefined}
                 {...selectionProps}
                 onContextMenu={
-                  removal.selecting
+                  removalState.selecting
                     ? undefined
                     : event => {
                         if (track) showTrackMenu(event, track, undefined, playableTracks)
@@ -191,8 +206,8 @@ export function DownloadsView({active = true, filter = 'all', onNotice, onError}
                   {item.totalBytes && item.status === 'downloading' ? <progress aria-label="下载进度" max={item.totalBytes} value={item.receivedBytes} /> : null}
                 </div>
                 <div className="row-actions">
-                  {removal.selecting ? (
-                    canRemove && <DownloadSelectButton record={item} removal={removal} />
+                  {removalState.selecting ? (
+                    canRemove && <DownloadSelectButton record={item} removal={removalState} />
                   ) : (
                     <>
                       {canRemove && (
@@ -206,7 +221,7 @@ export function DownloadsView({active = true, filter = 'all', onNotice, onError}
                         </button>
                       )}
                       {canRemove && (
-                        <button type="button" className="icon-action" aria-label="删除下载" title="删除下载" disabled={Boolean(retrying) || removal.removing} onClick={() => removal.request([item])}>
+                        <button type="button" className="icon-action" aria-label="删除下载" title="删除下载" disabled={Boolean(retrying) || removalState.removing} onClick={() => removalState.request([item])}>
                           <Trash2 size={17} />
                         </button>
                       )}
@@ -235,15 +250,15 @@ export function DownloadsView({active = true, filter = 'all', onNotice, onError}
         </div>
       )}
       {diagnostics && <DiagnosticsViewer initialArea="download" onClose={() => setDiagnostics(false)} />}
-      {removal.pending && (
-        <CollectionDialog title="删除下载" onClose={removal.cancel} canClose={removal.canClose} className="download-removal-dialog">
-          <DownloadRemovalDetails removal={removal} keepsExportedFiles={isAndroid} />
+      {removalState.pending && (
+        <CollectionDialog title="删除下载" onClose={removalState.cancel} canClose={removalState.canClose} className="download-removal-dialog">
+          <DownloadRemovalDetails removal={removalState} keepsExportedFiles={isAndroid} />
           <footer>
-            <button type="button" className="collection-flat-button" disabled={removal.removing} onClick={removal.cancel}>
+            <button type="button" className="collection-flat-button" disabled={removalState.removing} onClick={removalState.cancel}>
               取消
             </button>
-            <button type="button" className="collection-primary" disabled={removal.removing} onClick={() => void removal.confirm()}>
-              {removal.removing ? '正在删除…' : '删除'}
+            <button type="button" className="collection-primary" disabled={removalState.removing} onClick={() => void removalState.confirm()}>
+              {removalState.removing ? '正在删除…' : '删除'}
             </button>
           </footer>
         </CollectionDialog>

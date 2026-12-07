@@ -198,6 +198,7 @@ pub fn run() {
             tray_player::tray_player_mode,
             #[cfg(desktop)]
             tray_player::tray_player_action,
+            tray_player::tray_player_fit,
             #[cfg(desktop)]
             mini_player::desktop_mini_state,
             #[cfg(desktop)]

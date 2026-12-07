@@ -1,16 +1,17 @@
 /* The tray panel.
    One surface: the now-playing block, the volume row, then two groups of actions.
-   Rows are declared with `auto` rather than fixed heights, and the template names
-   only what actually exists — a fixed three-row template while five blocks are
-   present packs the extra blocks into one row, which is what made the panel
-   overlap itself. */
+   The height is content-driven and reported to the window, so the panel ends where
+   the content ends — a fixed height left empty space under the last row whenever
+   nothing was playing. */
 html:root[data-aux-window="tray"] .tray-menu {
-  height: 100%;
+  height: auto;
   display: flex;
   flex-direction: column;
   gap: 0;
   padding: 8px 8px 10px;
-  overflow-y: auto;
+  /* No scrollbar: the window is sized to the content, so overflow means a
+     measurement race, not a user need to scroll a menu. */
+  overflow: hidden;
   background: var(--panel);
   color: var(--ink);
 }

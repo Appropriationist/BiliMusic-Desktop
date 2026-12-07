@@ -70,8 +70,17 @@ export function SongList({
     is why the button appeared to do nothing.
   */
   const [singerOnly, setSingerOnly] = useState('')
-  const effective = singerOnly || trimmed
-  const queryScope = singerOnly ? `singer:${singerOnly}` : `text:${trimmed}`
+  /*
+    "搜索同名歌曲": keep only rows whose *title* is the query.
+
+    Searching "杨千嬅" returns her catalogue, because that is what the name means to
+    the catalogue. Someone looking for the song of that name needs the opposite
+    filter — the rows titled "杨千嬅" by whoever recorded it — which is what this
+    switches on. It is a local filter, so it is honest about the rows already
+    loaded instead of silently running a different query.
+  */
+  const [songTitlesOnly, setSongTitlesOnly] = useState(false)
+  const queryScope = `text:${trimmed}`
 
   const songs = useInfiniteQuery({
     queryKey: accountQueryKey('song-search', queryScope),
@@ -87,13 +96,13 @@ export function SongList({
       const key = `${queryScope}:${pageParam}`
       const cached = readCachedSearch<SongPage>(key)
       if (cached) return cached
-      const page = await searchBilibiliSongs(effective, pageParam)
+      const page = await searchBilibiliSongs(trimmed, pageParam)
       writeCachedSearch(key, page)
       return page
     },
     initialPageParam: 0,
     getNextPageParam: last => (last.hasMore ? last.nextOffset : undefined),
-    enabled: Boolean(effective),
+    enabled: Boolean(trimmed),
     staleTime: 10 * 60_000,
     gcTime: 30 * 60_000,
     retry: false
@@ -137,6 +146,24 @@ export function SongList({
   }
 
   const items = songs.data.pages.flatMap(page => page.songs)
+  /*
+    A singer filter is a *filter*, not a second search.
+
+    Searching a singer's name already returns their songs — that is what the
+    catalogue does — so re-running the query under the same words changed nothing
+    and the button looked dead. What the offer actually means is "drop the rows
+    this person is not on": a duet partner, a cover credited to someone else, the
+    same-named song. Filtering accomplishes that and needs no request at all.
+  */
+  const visible = songTitlesOnly
+    ? items.filter(song => {
+        // Compare the song title, not the artist: this filter exists for the query
+        // that names a song rather than a performer.
+        const title = song.name.trim()
+        const wanted = trimmed.trim()
+        return title === wanted || title.replace(/\s*[(（].*$/, '') === wanted
+      })
+    : items
   // Every page reports the same total; the first one is the catalogue's count.
   const total = songs.data.pages[0]?.total ?? items.length
   if (!items.length) {
@@ -151,7 +178,7 @@ export function SongList({
           Pointing at the other tab is more useful than an apology.
         */}
         <p className="song-list-empty-hint">可以到「完整搜索」按 B 站视频找找看。</p>
-        <SingerHint keyword={trimmed} onShowSinger={setSingerOnly} />
+        <SingerHint keyword={trimmed} onSearchSongs={() => setSongTitlesOnly(true)} />
       </div>
     )
   }
@@ -161,15 +188,12 @@ export function SongList({
     <div className="song-list">
       <div className="song-list-bar">
         <span className="song-list-count">
-          {singerOnly ? `${singerOnly} 的歌 · ` : ''}
-          共 {total} 首{items.length < total && ` · 已加载 ${items.length} 首`}
+          {songTitlesOnly ? '同名歌曲 · ' : ''}
+          共 {total} 首{!songTitlesOnly && items.length < total && ` · 已加载 ${items.length} 首`}
         </span>
-        {/*
-          The way out of the singer filter. Without it, choosing "只看 TA 的歌"
-          leaves no route back to the mixed result, which is a one-way door.
-        */}
-        {singerOnly && (
-          <button type="button" className="song-list-clear-filter" onClick={() => setSingerOnly('')}>
+        {/* The way back out of the same-name filter, so it is not a one-way door. */}
+        {songTitlesOnly && (
+          <button type="button" className="song-list-clear-filter" onClick={() => setSongTitlesOnly(false)}>
             <X size={13} />
             显示全部结果
           </button>
@@ -179,7 +203,7 @@ export function SongList({
           then opening every song to add it is the wrong shape for "I want to hear
           more of this person".
         */}
-        <SingerPlaylistButton singer={singerOnly || singer} songs={items} />
+        <SingerPlaylistButton singer={singer} songs={visible} />
       </div>
       <div className="song-list-head" aria-hidden="true">
         <span>#</span>
@@ -216,23 +240,27 @@ export function SongList({
         />
       )}
       {/*
-        The same-named-song case: "杨千嬅" is a singer *and* a song, and the list
-        above is the songs. The line underneath says which question was answered and
-        offers the other one, rather than leaving the user to guess.
+        The same-named case: "杨千嬅" is a singer and also the title of songs by
+        other people. Searching the name returns the singer's catalogue, so someone
+        looking for the *song* has to be told the other reading exists.
       */}
-      <SingerHint keyword={trimmed} onShowSinger={setSingerOnly} />
+      <SingerHint keyword={trimmed} onSearchSongs={() => setSongTitlesOnly(true)} />
     </div>
   )
 }
 
 /**
- * "这不是你想找的？" for a query that is also a singer.
+ * "同样名为「X」的歌曲" — offered under a list that is actually a singer's catalogue.
  *
- * Deliberately quiet: one line below the list, not a banner above it. The song
- * results are the answer to what was typed; the singer is an offer, and an offer
- * that competes with the answer is noise.
+ * The previous version offered "只看 TA 的歌", which changed nothing: searching a
+ * singer's name already returns that singer's songs, so the button had no visible
+ * effect and read as broken. The real ambiguity is the other direction — the words
+ * also name songs by other artists — so that is what this offers.
+ *
+ * It stays a single quiet line under the list. The results are the answer to what
+ * was typed; this is a footnote for the case where the question was the other one.
  */
-function SingerHint({keyword, onShowSinger}: {readonly keyword: string; readonly onShowSinger: (name: string) => void}) {
+function SingerHint({keyword, onSearchSongs}: {readonly keyword: string; readonly onSearchSongs: () => void}) {
   const singer = useQuery({
     queryKey: accountQueryKey('singer-lookup', keyword),
     queryFn: () => lookupSinger(keyword),
@@ -242,15 +270,14 @@ function SingerHint({keyword, onShowSinger}: {readonly keyword: string; readonly
   })
   const match = singer.data
   if (!match) return null
-  const count = match.songCount > 0 ? `唱过 ${match.songCount} 首` : '的作品'
   return (
     <p className="song-singer-hint">
       <UserRound size={13} />
       <span>
-        「{match.name}」也是一位歌手，{count}。
+        「{match.name}」是一位歌手{match.songCount > 0 && `，唱过 ${match.songCount} 首`}。想找的是同名的歌？
       </span>
-      <button type="button" onClick={() => onShowSinger(match.name)}>
-        只看 TA 的歌
+      <button type="button" onClick={onSearchSongs}>
+        搜索同名歌曲
       </button>
     </p>
   )

@@ -1,4 +1,6 @@
 ﻿import type React from 'react'
+import {useEffect, useRef} from 'react'
+import {invoke} from '@tauri-apps/api/core'
 /**
  * The tray panel: what is playing, then what can be done.
  *
@@ -83,8 +85,37 @@ export function TrayMenu({
     one: '单曲循环',
     shuffle: '随机播放'
   }
+  const root = useRef<HTMLElement>(null)
+
+  /*
+    Tell the window how tall the content is.
+
+    The panel used to have one fixed height, which is only right for one of its two
+    states: with nothing playing the now-playing block is gone, so a height sized
+    for it leaves empty space under the last row. Measuring and reporting makes the
+    window end where the content ends.
+
+    `scrollHeight` rather than `offsetHeight`: the element is inside a scrolling
+    container, so its own height is capped by the window while its scroll height is
+    what it actually needs.
+  */
+  useEffect(() => {
+    const element = root.current
+    if (!element) return
+    const report = () => {
+      // The border and padding are outside the content box, so add them back.
+      const rect = element.getBoundingClientRect()
+      const needed = Math.ceil(element.scrollHeight + (rect.height - element.clientHeight))
+      void invoke('tray_player_fit', {height: needed}).catch(() => undefined)
+    }
+    report()
+    const observer = new ResizeObserver(report)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [nowPlaying?.title, nowPlaying?.artist, volume, floatingLyrics, playbackMode])
+
   return (
-    <section className="tray-menu" aria-label="托盘菜单">
+    <section className="tray-menu" aria-label="托盘菜单" ref={root}>
       {nowPlaying && (
         <div className="tray-menu-now">
           <button type="button" className="tray-menu-now-track" onClick={onOpenApp} aria-label="打开 BiliMusic">

@@ -1,4 +1,4 @@
-﻿use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use tauri::{
     AppHandle, Emitter, Manager, WebviewWindow,
@@ -502,6 +502,34 @@ fn native_foreground_hwnd() -> Result<windows::Win32::Foundation::HWND, ()> {
 
 #[cfg(not(target_os = "windows"))]
 fn watch_outside_clicks(_app: &AppHandle) {}
+
+/// Resize the panel to the height its content actually needs.
+///
+/// A fixed panel height is a guess: the menu is shorter when nothing is playing
+/// (no now-playing block) and taller when it is, and a guess that is too generous
+/// leaves a block of empty space under the last row — which reads as a layout bug,
+/// not as breathing room. The page measures its own content and reports it, so the
+/// window ends where the content ends.
+///
+/// The width stays as declared: it is the one dimension that does not depend on
+/// content.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[tauri::command]
+pub async fn tray_player_fit(app: AppHandle, height: f64) -> Result<(), String> {
+    use tauri::LogicalSize;
+    // A menu taller than this would be off the screen; a shorter one is a rendering
+    // race, not a real measurement.
+    if !height.is_finite() || !(80.0..=900.0).contains(&height) {
+        return Ok(());
+    }
+    let Some(panel) = app.get_webview_window(LABEL) else {
+        return Ok(());
+    };
+    let (width, _) = TrayMode::Menu.size();
+    panel
+        .set_size(LogicalSize::new(width, height))
+        .map_err(|error| error.to_string())
+}
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 fn toggle_panel(

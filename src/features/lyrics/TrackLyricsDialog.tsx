@@ -1,4 +1,4 @@
-import {useQuery, useQueryClient} from '@tanstack/react-query'
+﻿import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {useEffect, useRef, useState} from 'react'
 import type {Track} from '../../domain/track'
 import {lyricsWereCleared, type LyricCandidate, type StoredLyrics} from '../../domain/lyrics'
@@ -73,7 +73,17 @@ export function TrackLyricsDialog({track, stored: currentSelection, onClose, onS
   }
   useEffect(() => {
     alive.current = true
-    if (isMobile && title.trim()) void search()
+    /*
+      Search immediately when the dialog opens.
+
+      It used to auto-search only on mobile; on desktop the user was shown an empty
+      box and a button, and had to press it to find out whether lyrics existed. The
+      dialog is opened to get lyrics, so the search it would run on that press is
+      the one thing it should do without being asked. The fields are filled from the
+      track's identity (catalogue name and artist when known), so the query is
+      already the right one.
+    */
+    if (title.trim() || artist.trim()) void search()
     const leave = () => {
       ++request.current
       onClose()
