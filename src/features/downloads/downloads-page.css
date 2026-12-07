@@ -290,3 +290,13 @@
   font-variant-numeric: tabular-nums;
   margin-right: auto;
 }
+
+/* The exit control sits apart from the actions: it changes the mode, not the data. */
+.downloads-selection-bar .downloads-selection-exit {
+  margin-left: 4px;
+  color: var(--muted);
+  background: transparent;
+}
+.downloads-selection-bar .downloads-selection-exit:hover {
+  color: var(--ink);
+}

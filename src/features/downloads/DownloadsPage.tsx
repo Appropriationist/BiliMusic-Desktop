@@ -1,4 +1,4 @@
-/**
+﻿/**
  * The downloads page.
  *
  * Laid out as the user described: a category strip, bulk actions, and rows that
@@ -27,7 +27,8 @@ import {
   Play,
   RefreshCw,
   Settings2,
-  Trash2
+  Trash2,
+  X
 } from '../../shared/icons'
 import {accountQueryKey} from '../../services/queryKeys'
 import {commandErrorMessage, inDesktopShell} from '../../services/desktopApi'
@@ -229,8 +230,24 @@ export function DownloadsPage({active}: {readonly active: boolean}) {
       */}
       {removal.selecting && (
         <div className="downloads-selection-bar" role="toolbar" aria-label="已选中项的操作">
-          <button type="button" onClick={() => (removal.selectedCount === removal.eligibleCount ? removal.endBulk() : removal.selectAll(visible.filter(row => canRemoveDownload(row)).map(row => row.id)))}>
-            {removal.selectedCount === removal.eligibleCount && removal.eligibleCount > 0 ? '取消全选' : '全选'}
+          {/*
+            Select and leave are separate controls, not one button that changes
+            meaning.
+
+            "取消全选" used to call the leave action once everything was selected,
+            so pressing it dropped you out of selection mode instead of clearing the
+            ticks — two different outcomes from one word. 全选/取消全选 now only
+            touch the selection; 完成 is the only way out, and it says so.
+          */}
+          <button
+            type="button"
+            onClick={() => {
+              const removable = visible.filter(row => canRemoveDownload(row)).map(row => row.id)
+              if (removal.selectedCount === removable.length && removable.length > 0) removal.selectAll([])
+              else removal.selectAll(removable)
+            }}
+          >
+            {removal.selectedCount > 0 && removal.selectedCount === visible.filter(row => canRemoveDownload(row)).length ? '取消全选' : '全选'}
           </button>
           <span className="downloads-selection-count">已选 {removal.selectedCount} 首</span>
           <button
@@ -248,8 +265,9 @@ export function DownloadsPage({active}: {readonly active: boolean}) {
             <Trash2 size={14} />
             删除所选
           </button>
-          <button type="button" onClick={removal.endBulk}>
-            完成
+          <button type="button" className="downloads-selection-exit" onClick={removal.endBulk}>
+            <X size={14} />
+            退出多选
           </button>
         </div>
       )}
