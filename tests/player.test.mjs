@@ -317,7 +317,12 @@ test('queue operations preserve stable identities and synchronize metadata', () 
 })
 
 test('restart restores queue, position and volume without autoplay', async () => {
-  const {store, audio, listeners} = setup({state: {current: track('1'), queue: [track('1')], progressSeconds: 32, durationSeconds: 120, volume: 0.25, repeatMode: 'all', shuffled: false}, version: 0})
+  /*
+    Resume is opt-in now, so the test states the choice instead of relying on the
+    default. What it verifies is unchanged: a restored session keeps its queue,
+    position and volume, and does not start playing by itself.
+  */
+  const {store, audio, listeners} = setup({state: {current: track('1'), queue: [track('1')], progressSeconds: 32, durationSeconds: 120, volume: 0.25, repeatMode: 'all', shuffled: false, resumeThresholdSeconds: 0}, version: 0})
   assert.equal(store.getState().status, 'paused')
   assert.equal(audio.length, 0)
   await store.getState().toggle()
@@ -769,7 +774,9 @@ test('automatic resume compares prepared video total duration even when list met
 test('reopening and reselecting use the same local checkpoint instead of the persisted UI snapshot', async () => {
   for (const saved of [110, 0]) {
     const current = track('1')
-    const {store, audio, listeners} = setup({state: {current, queue: [current], progressSeconds: 85, durationSeconds: 120}, version: 0})
+    // The state says to resume; the point of the test is that the *checkpoint*
+    // wins over the UI snapshot, so the choice is stated rather than assumed.
+    const {store, audio, listeners} = setup({state: {current, queue: [current], progressSeconds: 85, durationSeconds: 120, resumeThresholdSeconds: 0}, version: 0})
     testApi.positions.set(current.id, saved)
     await store.getState().toggle()
     assert.equal(audio[0].currentTime, saved)
@@ -1416,7 +1423,9 @@ test('queue skips confirmed expired videos but still distinguishes a network fai
 
 test('launch playback is opt-in, uses the last position and starts only once', async () => {
   const recent = track('1')
-  const state = {current: recent, queue: [recent, track('2')], progressSeconds: 22}
+  // Resume is opt-in, so the state states it. Without it the position would not be
+  // restored, which is a different question from whether launch playback starts.
+  const state = {current: recent, queue: [recent, track('2')], progressSeconds: 22, resumeThresholdSeconds: 0}
   const off = setup({state, version: 2})
   await off.module.startPlaybackOnLaunch()
   assert.equal(off.audio.length, 0)

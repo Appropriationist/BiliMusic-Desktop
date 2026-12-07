@@ -1102,20 +1102,22 @@ export const usePlayerStore = create<PlayerState>()(
         /*
           Resume became opt-in in version 3.
 
-          A profile saved before that stored `0` ("resume everything") because that
-          was the default, not because anyone chose it. Carrying it forward would
-          keep the old behaviour for every existing profile, which defeats the
-          change.
+          A profile saved before the setting existed has no value of its own, and
+          the old default was "resume everything" — so simply carrying the stored
+          `0` forward would keep the old behaviour for every existing profile.
 
-          The exception is a profile that still carries the older `autoResume`
-          switch: `true` there means someone turned it on deliberately, and that
-          choice is kept. Without this check the migration would silently overrule
-          a user's own setting.
+          The distinction that matters is "the field was never set" versus "the user
+          set it": only a profile that stored `resumeThresholdSeconds` explicitly
+          keeps its value. A profile with no such field, or one that only carries the
+          older `autoResume` switch, is migrated by that switch's meaning.
         */
         const legacyAutoResume = (saved as {autoResume?: boolean}).autoResume
+        const hadOwnSetting = Object.prototype.hasOwnProperty.call(saved, 'resumeThresholdSeconds')
         const resume =
-          version < 3 && saved.resumeThresholdSeconds === 0 && legacyAutoResume !== true
-            ? null
+          version < 3 && !hadOwnSetting
+            ? legacyAutoResume === true
+              ? 0
+              : null
             : saved.resumeThresholdSeconds
         return {...saved, volume, resumeThresholdSeconds: resume}
       },
