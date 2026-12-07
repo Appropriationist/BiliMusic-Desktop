@@ -1,4 +1,4 @@
-﻿import {LocateCurrentButton} from '../../shared/LocateCurrentButton'
+import {LocateCurrentButton} from '../../shared/LocateCurrentButton'
 import {useListRows} from '../../shared/useListRows'
 import {afterListMotion} from '../../shared/navigationListMotion'
 import {useListDataDuringNavigation, useListReveal} from '../../shared/useListMotion'
@@ -6,6 +6,7 @@ import {ListSkeleton} from '../../shared/ListSkeleton'
 import {offlineUnavailable, useOfflinePlayback} from '../player/offlinePlayback'
 import {trackSubtitle} from '../../domain/sourceTitle'
 import {accountQueryKey} from '../../services/queryKeys'
+import {useDownloadedTrackIds} from '../downloads/useDownloadedTrackIds'
 import {accountEpoch} from '../../services/accountScope'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Heart, Library, ListPlus, Play} from '../../shared/icons'
@@ -92,6 +93,12 @@ export function LibraryView({
   const playNext = usePlayerStore(state => state.playNext)
   const updatePlayerTrack = usePlayerStore(state => state.updateTrack)
   const tracks = useQuery({queryKey: accountQueryKey('library', recent ? 'recent' : 'saved', playlist?.id), queryFn: () => (playlist ? listPlaylistTracks(playlist.id) : recent ? listRecentTracks() : listLibraryTracks(false, true))})
+  /*
+    Which tracks are already downloaded, so the menu does not offer to download one
+    that is. Shared hook: the same fact is needed by every list that can open a
+    track menu.
+  */
+  const downloadedIds = useDownloadedTrackIds()
   const trackRows = useListDataDuringNavigation(tracks.data, recent ? 'recent' : playlist?.id)
   const loadingTracks = tracks.isLoading || Boolean(tracks.data && !trackRows)
   const imported = useImportedPlaylist(playlist)
@@ -448,7 +455,9 @@ export function LibraryView({
                       track,
                       playlist?.id,
                       visibleTracks,
-                      rowActions,
+                      // The row knows whether it is on disk, so the menu does not
+                      // offer to download something that already is.
+                      {...rowActions, downloaded: downloadedIds.has(track.id)},
                       selected.length > 1 ? selected : undefined
                     )
                   }}
