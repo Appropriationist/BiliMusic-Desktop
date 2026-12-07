@@ -79,6 +79,16 @@ struct TrayPlayer {
     toggle: MenuItem<tauri::Wry>,
     previous: MenuItem<tauri::Wry>,
     next: MenuItem<tauri::Wry>,
+    /**
+     * The content height the panel last measured, in logical pixels.
+     *
+     * The window is created at a starting size and shown before the page has had a
+     * chance to measure itself, so the first open was always the wrong height and
+     * only the second looked right — the resize landed while the panel was hidden.
+     * Remembering the measurement lets the next open position and size the window
+     * correctly before showing it.
+     */
+    fit_height: Mutex<Option<f64>>,
 }
 
 impl TrayPlayer {
@@ -121,6 +131,7 @@ pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
         toggle,
         previous,
         next,
+        fit_height: Mutex::new(None),
     });
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     app.manage(TrayModeState(Mutex::new(TrayMode::default())));
@@ -401,7 +412,19 @@ fn create_panel(app: &AppHandle) -> tauri::Result<()> {
         WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html?window=tray".into()))
             .title("BiliMusic")
             .decorations(false)
-            .transparent(true)
+            /*
+              Opaque, not transparent.
+
+              The panel's height is content-driven, and between "the window is shown"
+              and "the resize lands" there is one frame where the window is taller
+              than its content. With a transparent window that frame shows the
+              desktop through the gap — which is what made the panel look like it had
+              a strip of emptiness under the last row. An opaque window with the
+              panel colour behind it makes that frame invisible, and the shadow still
+              separates the panel from what is behind it.
+            */
+            .transparent(false)
+            .background_color(tauri::window::Color(0, 0, 0, 0))
             .resizable(false)
             .skip_taskbar(true)
             .always_on_top(true)
@@ -522,6 +545,13 @@ pub async fn tray_player_fit(app: AppHandle, height: f64) -> Result<(), String> 
     if !height.is_finite() || !(80.0..=900.0).contains(&height) {
         return Ok(());
     }
+    // Remember it, so the next open can size the window before showing it rather
+    // than showing at the default and shrinking afterwards.
+    if let Some(state) = app.try_state::<TrayPlayer>() {
+        if let Ok(mut remembered) = state.fit_height.lock() {
+            *remembered = Some(height);
+        }
+    }
     let Some(panel) = app.get_webview_window(LABEL) else {
         return Ok(());
     };
@@ -562,7 +592,20 @@ fn toggle_panel(
     let top = f64::from(work.position.y);
     let right = left + f64::from(work.size.width);
     let bottom = top + f64::from(work.size.height);
-    let (logical_width, logical_height) = mode.size();
+    let (logical_width, declared_height) = mode.size();
+    /*
+      Use the height the page last measured, when there is one.
+
+      The declared size is a guess that has to serve both states — with and without
+      a now-playing block — so it is always a little wrong, and the panel showed at
+      the guess and shrank a frame later. The remembered measurement is what the
+      content actually needed, so position and size are right before the window is
+      shown.
+    */
+    let logical_height = app
+        .try_state::<TrayPlayer>()
+        .and_then(|state| state.fit_height.lock().ok().and_then(|height| *height))
+        .unwrap_or(declared_height);
     let width = logical_width * scale;
     let height = logical_height * scale;
     let above = icon.y - height - gap;
