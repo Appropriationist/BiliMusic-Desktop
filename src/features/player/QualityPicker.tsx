@@ -163,9 +163,23 @@ export function QualityPicker({
       </button>
       {open && (
         <div className="quality-menu" role="menu" aria-label="音质">
-          {TIERS.map(tier => {
+          {TIERS.map((tier, index) => {
             const resolved = resolveTier(tier.id, choices)
-            const active = resolved ? selected === resolved.id : selected === 0
+            /*
+              A tier is checked only if it is the first one that resolves to the
+              selected id.
+
+              Several tiers can land on the same stream — a video whose best is
+              134K makes 高 and 标准 both resolve to it — and checking every match
+              showed two ticks for one choice, which reads as a bug. The first
+              match wins; the later ones still list the same number, so the menu
+              stays honest about what each would give you.
+            */
+            const firstMatch = resolved
+              ? TIERS.findIndex(other => resolveTier(other.id, choices)?.id === resolved.id) === index
+              : false
+            const selectedId = resolveTier('best', choices)?.id === selected || selected === 0 ? resolveTier('best', choices)?.id : selected
+            const active = firstMatch && resolved?.id === selectedId
             return (
               <button
                 key={tier.id}

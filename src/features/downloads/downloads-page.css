@@ -2,12 +2,26 @@
    Laid out like a playlist header: identity on the left, the one action that
    matters on the right. The transfer list below keeps its own styling. */
 
+/* The page.
+   A column, not a two-row grid with a fixed template: the page has a header, a
+   category bar, an optional note, the list and a footnote, and declaring two rows
+   packed the extras into the same cell as the list. The list then overflowed
+   upward over the category bar and swallowed its clicks, which is why 已下载 and
+   批量管理 appeared to do nothing. */
 .downloads-page {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 4px;
   height: 100%;
+  min-height: 0;
   padding: 0 clamp(14px, 3vw, 28px);
+}
+
+/* The list takes the room that is left and scrolls inside it. */
+.downloads-page > .downloads-view {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .downloads-page-head {

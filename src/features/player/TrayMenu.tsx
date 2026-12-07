@@ -1,4 +1,4 @@
-﻿import type React from 'react'
+import type React from 'react'
 import {useEffect, useRef} from 'react'
 import {invoke} from '@tauri-apps/api/core'
 /**
@@ -103,10 +103,30 @@ export function TrayMenu({
     const element = root.current
     if (!element) return
     const report = () => {
-      // The border and padding are outside the content box, so add them back.
-      const rect = element.getBoundingClientRect()
-      const needed = Math.ceil(element.scrollHeight + (rect.height - element.clientHeight))
-      void invoke('tray_player_fit', {height: needed}).catch(() => undefined)
+      /*
+        Measure the content box, not the element.
+
+        The panel is `height: auto` inside a window that is still its old size for
+        the first frame, so `getBoundingClientRect().height` reports the window, not
+        the content — the window would then "fit" itself at its current height and
+        never shrink, leaving the transparent area below the last row showing the
+        desktop. Summing the children's own heights measures what the content
+        actually needs regardless of the window.
+      */
+      let needed = 0
+      for (const child of element.children) {
+        const style = getComputedStyle(child as Element)
+        const margin = parseFloat(style.marginTop) + parseFloat(style.marginBottom)
+        needed += (child as HTMLElement).getBoundingClientRect().height + (Number.isFinite(margin) ? margin : 0)
+      }
+      const style = getComputedStyle(element)
+      needed += parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+      needed = Math.ceil(needed)
+      try {
+        void invoke('tray_player_fit', {height: needed}).catch(() => undefined)
+      } catch {
+        /* the command is desktop-only; the web build has no window to resize */
+      }
     }
     report()
     const observer = new ResizeObserver(report)

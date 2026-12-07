@@ -1,4 +1,4 @@
-﻿import {useListRows} from '../../shared/useListRows'
+import {useListRows} from '../../shared/useListRows'
 import {useListDataDuringNavigation, useListReveal} from '../../shared/useListMotion'
 import {ListSkeleton} from '../../shared/ListSkeleton'
 import {accountQueryKey} from '../../services/queryKeys'
@@ -76,7 +76,8 @@ export function DownloadsView({active = true, filter = 'all', removal, onNotice,
     The page's removal state when it has one.
 
     The page renders the category strip and the bulk button above this list, so it
-    has to be the same object the rows read — two independent useDownloadRemoval`n    calls meant 批量管理 toggled one while the rows answered to the other, and the
+    has to be the same object the rows read — two independent `useDownloadRemoval`
+    calls meant 批量管理 toggled one while the rows answered to the other, and the
     button looked broken. The hook still runs here when no state is passed, so the
     component works standalone.
   */
