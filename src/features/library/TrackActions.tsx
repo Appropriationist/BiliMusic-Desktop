@@ -297,7 +297,13 @@ export function TrackActionsHost() {
               <FolderPlus size={15} />
               收藏到歌单…
             </button>
-            {menu.track.source.provider === 'bilibili' && (
+            {/*
+              No download entry for a track that is already downloaded, and none for
+              a non-Bilibili source. The row in the downloads list is the download
+              itself; offering to download it again is a menu that does not know
+              where it was opened from.
+            */}
+            {menu.track.source.provider === 'bilibili' && !menu.downloaded && (
               <button role="menuitem" disabled={Boolean(menu.linkedVideo && menu.track.sourceExpired)} onClick={() => void download(menu.track, menu.visibilityScope, Boolean(menu.linkedVideo))}>
                 <Download size={15} />
                 下载歌曲

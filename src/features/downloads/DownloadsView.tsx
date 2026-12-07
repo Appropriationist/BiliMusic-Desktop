@@ -194,7 +194,12 @@ export function DownloadsView({active = true, filter = 'all', removal, onNotice,
                   removalState.selecting
                     ? undefined
                     : event => {
-                        if (track) showTrackMenu(event, track, undefined, playableTracks)
+                        /*
+                          `downloaded` for completed rows only: a queued or failed
+                          one is not on disk yet, so "下载歌曲" is still meaningful
+                          there.
+                        */
+                        if (track) showTrackMenu(event, track, undefined, playableTracks, {downloaded: completed})
                       }
                 }
               >

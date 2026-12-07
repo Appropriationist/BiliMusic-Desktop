@@ -11,6 +11,15 @@ export type TrackMenuActions = {
   replaceVideo?: () => void
   linkedVideo?: {onRemove: () => void; multipart: boolean}
   editLyrics?: boolean
+  /**
+   * Set when this track is already downloaded.
+   *
+   * The menu offered "下载歌曲" for every Bilibili track, including ones already on
+   * disk — in the downloads list itself, on the row that *is* the download. The
+   * option does nothing useful there, and offering it makes the menu look like it
+   * does not know what it is looking at.
+   */
+  downloaded?: boolean
 }
 type Menu = TrackMenuActions & {
   track: Track
