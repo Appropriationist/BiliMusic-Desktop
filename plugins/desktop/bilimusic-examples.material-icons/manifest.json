@@ -1,0 +1,15 @@
+{
+  "format": "bmplugin/1",
+  "id": "bilimusic-examples.material-icons",
+  "version": "1.1.1",
+  "hostApiVersion": 1,
+  "minAppVersion": "0.5.2",
+  "platforms": ["macos", "windows", "linux", "ios", "android", "car", "harmony"],
+  "entry": null,
+  "permissions": [],
+  "contributes": {
+    "iconThemes": [
+      {"id": "atom-material", "title": "Atom Material 图标", "entry": "themes/atom-material.json"}
+    ]
+  }
+}

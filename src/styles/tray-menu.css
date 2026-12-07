@@ -1,0 +1,304 @@
+/* The tray panel.
+   One surface: the now-playing block, the volume row, then two groups of actions.
+   Rows are declared with `auto` rather than fixed heights, and the template names
+   only what actually exists — a fixed three-row template while five blocks are
+   present packs the extra blocks into one row, which is what made the panel
+   overlap itself. */
+html:root[data-aux-window="tray"] .tray-menu {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 8px 8px 10px;
+  overflow-y: auto;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.tray-menu-volume {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  padding: 0 6px 6px;
+  color: var(--muted);
+}
+
+/* The tray slider draws with the same thumb and track as the player dock.
+   `accent-color` alone renders the platform's own control, which is why the two
+   sliders looked like they belonged to different apps. */
+.tray-menu-volume input[type='range'] {
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+  background: transparent;
+}
+.tray-menu-volume input[type='range']::-webkit-slider-runnable-track {
+  height: 3.5px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--cyan) var(--range-fill, 0%),
+    var(--range-track) var(--range-fill, 0%)
+  );
+  box-shadow: none;
+  transition: height 140ms ease;
+}
+.tray-menu-volume input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 9px;
+  height: 9px;
+  margin-top: -2.75px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cyan);
+  opacity: 0.88;
+  box-shadow: none;
+  transition: transform 140ms ease, opacity 140ms ease, box-shadow 140ms ease;
+}
+.tray-menu-volume input[type='range']:is(:hover, :focus-visible, :active)::-webkit-slider-thumb {
+  transform: scale(1.32);
+  opacity: 1;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--cyan) 22%, transparent);
+}
+.tray-menu-volume input[type='range']::-moz-range-track {
+  height: 3.5px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--range-track);
+}
+.tray-menu-volume input[type='range']::-moz-range-progress {
+  height: 3.5px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--cyan);
+}
+.tray-menu-volume input[type='range']::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cyan);
+}
+
+.tray-menu-list {
+  display: grid;
+  gap: 1px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+}
+
+.tray-menu-list button {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 8px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  font-size: var(--text-12-5);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tray-menu-list button:hover,
+.tray-menu-list button:focus-visible {
+  background: var(--panel-raised);
+}
+
+.tray-menu-list button.active {
+  color: var(--cyan);
+}
+
+.tray-menu-list button > svg {
+  color: var(--muted);
+}
+
+.tray-menu-list button.active > svg {
+  color: var(--cyan);
+}
+
+/* The chevron marks a row that cycles something rather than opening a page. */
+.tray-menu-chevron {
+  color: var(--faint);
+}
+
+.tray-menu-state {
+  color: var(--muted);
+  font-size: var(--text-11);
+}
+
+.tray-menu-quit:hover {
+  color: var(--coral);
+}
+
+.tray-menu-quit:hover > svg {
+  color: var(--coral);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Nothing animates here yet; declared so future additions inherit the rule. */
+  .tray-menu * {
+    transition: none;
+  }
+}
+
+/* ---- Now-playing block at the top of the tray menu ----
+   The tray icon has one panel now, so the transport controls live here rather
+   than behind a second click. */
+.tray-menu-now {
+  display: grid;
+  gap: 8px;
+  padding: 10px 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tray-menu-now-track {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 2px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  text-align: left;
+  cursor: pointer;
+}
+.tray-menu-now-track:hover { background: var(--panel-raised); }
+
+.tray-menu-now-art {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  color: var(--muted);
+  background: var(--line);
+  border-radius: 9px;
+}
+.tray-menu-now-art img { width: 100%; height: 100%; object-fit: cover; }
+
+.tray-menu-now-copy { display: grid; gap: 3px; min-width: 0; }
+.tray-menu-now-copy strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-12-5);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tray-menu-now-copy small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-11);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tray-menu-now-bar {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--text-10-5);
+  font-variant-numeric: tabular-nums;
+}
+.tray-menu-now-bar > span:last-child { text-align: right; }
+.tray-menu-now-bar input[type='range'] {
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.tray-menu-now-bar input[type='range']::-webkit-slider-runnable-track {
+  height: 3px;
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--cyan) var(--range-fill, 0%),
+    var(--range-track) var(--range-fill, 0%)
+  );
+}
+.tray-menu-now-bar input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 9px;
+  height: 9px;
+  margin-top: -3px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cyan);
+}
+.tray-menu-now-bar input[type='range']::-moz-range-track { height: 3px; border: 0; border-radius: 2px; background: var(--range-track); }
+.tray-menu-now-bar input[type='range']::-moz-range-progress { height: 3px; border: 0; border-radius: 2px; background: var(--cyan); }
+.tray-menu-now-bar input[type='range']::-moz-range-thumb { width: 9px; height: 9px; border: 0; border-radius: 50%; background: var(--cyan); }
+
+.tray-menu-now-transport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.tray-menu-now-transport button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.tray-menu-now-transport button:hover { color: var(--ink); background: var(--panel-raised); }
+.tray-menu-now-transport .tray-menu-now-play {
+  width: 38px;
+  height: 38px;
+  color: var(--base);
+  background: var(--cyan);
+}
+.tray-menu-now-transport .tray-menu-now-play:hover {
+  background: color-mix(in srgb, var(--cyan) 86%, var(--ink));
+}
+
+/* The volume row sits between the now-playing block and the actions. */
+html:root[data-aux-window="tray"] .tray-menu-volume {
+  padding: 10px 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Action groups: a hairline between them, never a nested card. */
+html:root[data-aux-window="tray"] .tray-menu-list + .tray-menu-list {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+
+/* Everything must fit without a scrollbar.
+   The panel is a menu, not a page: a scroll thumb inside a small floating window
+   reads as a layout failure. Heights are tightened so the six rows and the
+   now-playing block come in under the window size rather than being clipped. */
+html:root[data-aux-window="tray"] .tray-menu {
+  overflow: hidden;
+}
+
+html:root[data-aux-window="tray"] .tray-menu-now {
+  gap: 6px;
+  padding: 8px 8px 10px;
+}
+
+html:root[data-aux-window="tray"] .tray-menu-list button {
+  min-height: 30px;
+  padding-block: 5px;
+}

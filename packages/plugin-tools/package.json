@@ -1,0 +1,50 @@
+{
+  "name": "@bilimusic/plugin-tools",
+  "version": "1.1.0",
+  "type": "module",
+  "bin": {
+    "bilimusic-plugin": "./cli.mjs"
+  },
+  "files": [
+    "archive.mjs",
+    "cli.mjs",
+    "dev.mjs",
+    "project.mjs",
+    "import-icons.mjs",
+    "publish.mjs",
+    "release-asset.mjs",
+    "sdk-source.mjs",
+    "templates",
+    ".packed/catalog.mjs",
+    ".packed/plugin-sdk"
+  ],
+  "scripts": {
+    "prepack": "node pack-catalog.mjs",
+    "postpack": "node -e \"require('node:fs').rmSync('.packed', {recursive:true,force:true})\""
+  },
+  "dependencies": {
+    "@bilimusic/plugin-sdk": "1.0.0",
+    "esbuild": "0.28.2",
+    "@iconify/utils": "3.1.7",
+    "saxes": "6.0.0",
+    "svgpath": "2.6.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/licpp/BiliMusic-Desktop.git",
+    "directory": "packages/plugin-tools"
+  },
+  "homepage": "https://github.com/licpp/BiliMusic-Desktop/blob/main/docs/plugin-platform/README.md",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "description": "Build, validate and debug BiliMusic executable plugins",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./cli.mjs"
+  }
+}

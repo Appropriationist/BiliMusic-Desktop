@@ -1,0 +1,169 @@
+:root[data-extension-theme] {
+  --brand-accent: var(--cyan);
+  --extension-accent-tint: var(--panel-raised);
+  --extension-accent-hover: var(--cyan);
+  --blue: var(--cyan);
+  --faint: var(--muted);
+  --range-track: var(--panel-raised);
+  --extension-accent-foreground: var(--extension-theme-accent-text, #ffffff);
+  color: var(--ink);
+  background-color: var(--base);
+  font-family: var(--extension-theme-font-ui, -apple-system), system-ui, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+:root[data-extension-theme] .hero,
+:root[data-extension-theme][data-theme="light"] .hero {
+  border-color: var(--line);
+  background: linear-gradient(115deg, var(--panel-raised), var(--panel), var(--base));
+}
+:root[data-extension-theme] .collection-primary,
+:root[data-extension-theme] .collection-actions > button.collection-primary,
+:root[data-extension-theme][data-theme="light"] .collection-actions > button.collection-primary,
+:root[data-extension-theme][data-layout="large"] .large-primary,
+:root[data-extension-theme][data-layout="large"] .large-play,
+:root[data-extension-theme] .recommendation-primary,
+:root[data-extension-theme] .recommendation-connect .recommendation-primary,
+:root[data-extension-theme] .primary-action,
+:root[data-extension-theme][data-theme="light"] .primary-action {
+  color: var(--extension-accent-foreground, #ffffff);
+  background: var(--cyan);
+}
+:root[data-extension-theme][data-layout="large"] .large-primary:hover,
+:root[data-extension-theme][data-layout="large"] .large-play:hover {
+  color: var(--extension-accent-foreground, #ffffff);
+  background: var(--extension-accent-hover);
+}
+:root[data-extension-theme] .collection-filters > button[aria-pressed=true],
+:root[data-extension-theme][data-layout="large"] .large-nav-items > button[aria-current="page"],
+:root[data-extension-theme][data-layout="large"] .large-tabs > button[aria-selected="true"],
+:root[data-extension-theme] .brand-mark,
+:root[data-extension-theme] .coral-bg,
+:root[data-extension-theme] .parts-list .video-part-play:not([aria-current="true"]):hover {
+  color: var(--cyan);
+  background: var(--extension-accent-tint);
+}
+:root[data-extension-theme] input[type="checkbox"].track-select {
+  --checkbox-accent: var(--cyan);
+}
+:root[data-extension-theme] .primary-action,
+:root[data-extension-theme][data-theme="light"] .primary-action {
+  box-shadow: 0 8px 24px var(--line);
+}
+:root[data-extension-theme] .search-field,
+:root[data-extension-theme][data-theme="light"] .search-field { background: var(--panel-raised); }
+:root[data-extension-theme] .search-field:focus-within {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px var(--line);
+}
+:root[data-extension-theme] .search-field input::placeholder { color: var(--muted); }
+:root[data-extension-theme][data-theme="light"] .settings-organized .settings-icon,
+:root[data-extension-theme][data-theme="light"] .settings-statistics-entry .settings-icon {
+  color: var(--cyan);
+  background: var(--panel-raised);
+}
+:root[data-extension-theme] .settings-card .theme-options,
+:root[data-extension-theme][data-theme="light"] .settings-card .theme-options { background: var(--base); }
+:root[data-extension-theme] .settings-card .theme-options > button.selected,
+:root[data-extension-theme][data-theme="light"] .settings-card .theme-options > button.selected {
+  border-color: var(--line);
+  background: var(--panel-raised);
+}
+/* A variable inside an unsupported function can invalidate a declaration after cascade. */
+@supports (color: color-mix(in srgb, white, black)) {
+  :root[data-extension-theme] {
+    --extension-accent-tint: color-mix(in srgb, var(--cyan) 10%, transparent);
+    --extension-accent-hover: color-mix(in srgb, var(--cyan) 85%, var(--panel-raised));
+    --blue: color-mix(in srgb, var(--cyan) 82%, var(--ink));
+    --faint: color-mix(in srgb, var(--muted) 85%, var(--base));
+    --range-track: color-mix(in srgb, var(--panel-raised) 72%, var(--muted));
+  }
+  :root[data-extension-theme] .hero,
+  :root[data-extension-theme][data-theme="light"] .hero {
+    background: linear-gradient(115deg, color-mix(in srgb, var(--cyan) 14%, var(--panel-raised)), var(--panel), var(--base));
+  }
+  :root[data-extension-theme] .primary-action,
+  :root[data-extension-theme][data-theme="light"] .primary-action {
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--cyan) 20%, transparent);
+  }
+  :root[data-extension-theme] .search-field:focus-within {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 12%, transparent);
+  }
+  :root[data-extension-theme][data-theme="light"] .settings-organized .settings-icon,
+  :root[data-extension-theme][data-theme="light"] .settings-statistics-entry .settings-icon {
+    background: color-mix(in srgb, var(--cyan) 12%, var(--panel));
+  }
+  :root[data-extension-theme] .settings-card .theme-options > button.selected,
+  :root[data-extension-theme][data-theme="light"] .settings-card .theme-options > button.selected {
+    border-color: color-mix(in srgb, var(--cyan) 34%, var(--line));
+    background: color-mix(in srgb, var(--cyan) 12%, var(--panel-raised));
+  }
+}
+
+:root[data-extension-theme] :is(code, kbd, pre, samp) {
+  font-family: var(--extension-theme-font-mono, ui-monospace), monospace;
+}
+:root[data-extension-theme-fonts~="mono"] .progress > small { font-family: var(--extension-theme-font-mono), system-ui, sans-serif; }
+:root[data-extension-theme] .lyrics-scroll {
+  font-family: var(--extension-theme-font-lyrics, var(--extension-theme-font-ui, -apple-system)), system-ui, "PingFang SC", "Hiragino Sans", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+}
+:root[data-extension-theme] .app-shell {
+  background: linear-gradient(var(--extension-theme-app-shade), var(--extension-theme-app-shade)),
+    var(--extension-theme-backgrounds-app, none) center / cover, var(--base);
+}
+:root[data-extension-theme] :is(.rail, .library-panel, .queue-drawer) { background: var(--panel); }
+:root[data-extension-theme] .content-stage { background: transparent; }
+:root[data-extension-theme] .player-dock { --dock-fill: var(--panel); --dock-divider: var(--line); }
+:root[data-extension-theme-backgrounds~="player"] :is(.app-shell, .desktop-lyrics-surface, .mobile-player-surface):not(.lyrics-immersive) > .player-dock:not([data-dock-lyrics-open], [data-dock-crossfade]),
+:root[data-extension-theme-backgrounds~="player"] :is(.app-shell, .desktop-lyrics-surface, .mobile-player-surface):not(.lyrics-immersive) > .player-dock[data-dock-crossfade]:not([data-dock-lyrics-open])::before {
+  background-image: linear-gradient(var(--extension-theme-player-shade), var(--extension-theme-player-shade)),
+    var(--extension-theme-backgrounds-player, none);
+  background-position: center;
+  background-size: cover;
+}
+:root[data-extension-theme] :is(.app-shell, .desktop-lyrics-surface, .mobile-player-surface):not(.lyrics-immersive) > .lyrics-view {
+  background: linear-gradient(var(--extension-theme-lyrics-shade), var(--extension-theme-lyrics-shade)),
+    var(--extension-theme-backgrounds-lyrics, none) center / cover, var(--base);
+}
+:root[data-extension-theme-backgrounds~="lyrics"] .immersive-backdrop {
+  background: linear-gradient(var(--extension-theme-lyrics-shade), var(--extension-theme-lyrics-shade)),
+    var(--extension-theme-backgrounds-lyrics) center / cover, var(--base);
+}
+:root[data-extension-theme-backgrounds~="lyrics"] .immersive-backdrop > img { visibility: hidden; }
+.plugin-section .theme-options { flex-wrap: wrap; }
+:root[data-extension-theme] :is(button, input, textarea, a):focus-visible { outline-color: var(--extension-theme-focus); }
+:root[data-extension-theme] ::selection { color: var(--ink); background: var(--extension-theme-selection); }
+:root[data-extension-theme] :is(.plugin-notice, .extension-notice)[data-severity="error"] { color: var(--extension-theme-danger); }
+:root[data-extension-theme] :is(.plugin-notice, .extension-notice)[data-severity="warning"] { color: var(--extension-theme-warning); }
+:root[data-extension-theme] :is(.plugin-notice, .extension-notice)[data-severity="success"] { color: var(--extension-theme-success); }
+
+.theme-control-icon { display: inline-flex; position: relative; flex-shrink: 0; }
+:root[data-extension-theme-icons~="play"] [data-theme-icon="play"] { --extension-control-icon: var(--extension-theme-icons-play); }
+:root[data-extension-theme-icons~="pause"] [data-theme-icon="pause"] { --extension-control-icon: var(--extension-theme-icons-pause); }
+:root[data-extension-theme-icons~="previous"] [data-theme-icon="previous"] { --extension-control-icon: var(--extension-theme-icons-previous); }
+:root[data-extension-theme-icons~="next"] [data-theme-icon="next"] { --extension-control-icon: var(--extension-theme-icons-next); }
+:root[data-extension-theme-icons~="queue"] [data-theme-icon="queue"] { --extension-control-icon: var(--extension-theme-icons-queue); }
+:root[data-extension-theme-icons~="play"] [data-theme-icon="play"],
+:root[data-extension-theme-icons~="pause"] [data-theme-icon="pause"],
+:root[data-extension-theme-icons~="previous"] [data-theme-icon="previous"],
+:root[data-extension-theme-icons~="next"] [data-theme-icon="next"],
+:root[data-extension-theme-icons~="queue"] [data-theme-icon="queue"] {
+  --extension-control-icon-visible: '';
+  --extension-default-icon-visible: hidden;
+}
+:root[data-extension-theme-icons] .theme-control-icon > svg {
+  visibility: var(--extension-default-icon-visible, visible);
+}
+:root[data-extension-theme-icons] .theme-control-icon::after {
+  content: var(--extension-control-icon-visible, none);
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: currentColor;
+  -webkit-mask: var(--extension-control-icon) center / contain no-repeat;
+  mask: var(--extension-control-icon) center / contain no-repeat;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-extension-theme] .dock-controls button { transition: none; }
+}

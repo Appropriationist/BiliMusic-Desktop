@@ -1,0 +1,29 @@
+{
+  "build": {
+    "features": ["external-desktop-plugins"]
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "BiliMusic",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 672,
+        "minHeight": 460,
+        "center": true,
+        "resizable": true,
+        "fullscreen": false,
+        "decorations": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
+      }
+    ]
+  },
+  "bundle": {
+    "macOS": {
+      "infoPlist": "Info.macos.plist",
+      "entitlements": "Entitlements.macos.plist"
+    }
+  }
+}

@@ -1,0 +1,546 @@
+/**
+ * Song search: a paged list of songs, and a version page behind each row.
+ *
+ * Two separate backend calls, matching two separate questions:
+ *
+ * * the list asks the catalogue, so paging is cheap and a singer with hundreds of
+ *   songs can be walked page by page;
+ * * the version page asks Bilibili for that one song, so the upload list is about
+ *   the song and not about the search.
+ *
+ * Doing both in one call was the previous design, and it made every row carry a
+ * version list: three releases of one song showed three identical lists, and a
+ * singer's results stopped at a dozen because each row cost a Bilibili search.
+ */
+import {useInfiniteQuery, useQuery, useQueryClient} from '@tanstack/react-query'
+import {useMemo, useState} from 'react'
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  CircleAlert,
+  Download,
+  ListPlus,
+  LoaderCircle,
+  Play,
+  Plus,
+  RefreshCw,
+  SearchX,
+  UserRound,
+  X
+} from '../../shared/icons'
+import {Artwork} from '../../shared/Artwork'
+import {LoadMore} from '../../shared/LoadMore'
+import {accountQueryKey} from '../../services/queryKeys'
+import {
+  commandErrorMessage,
+  getSongVersions,
+  lookupSinger,
+  searchBilibiliSongs
+} from '../../services/desktopApi'
+import type {CatalogSong, SongGroup, SongPage, SongVersion, SongVersionKind} from '../../domain/bilibili'
+import {formatDuration} from '../../shared/time'
+import {readCachedSearch, writeCachedSearch} from '../../services/searchCache'
+import {SongVersionList} from './SongVersionList'
+import {buildSingerPlaylist, useSingerPlaylist} from './singerPlaylist'
+import './song-list.css'
+
+export function SongList({
+  query,
+  singer,
+  onPlayVersion,
+  onAddToPlaylist,
+  onDownload
+}: {
+  readonly query: string
+  /** The singer the list is about, for the one-click playlist's name. */
+  readonly singer?: string
+  readonly onPlayVersion: (song: CatalogSong, version: SongVersion, siblings: CatalogSong[]) => void
+  readonly onAddToPlaylist?: (song: CatalogSong, version: SongVersion) => void
+  readonly onDownload?: (song: CatalogSong, version: SongVersion) => void
+}) {
+  const trimmed = query.trim()
+  const [opened, setOpened] = useState<CatalogSong | null>(null)
+  /*
+    A singer filter, applied by re-running the search under the singer's name.
+
+    The filter is a *flag*, not just a string: searching "杨千嬅" and filtering to
+    the singer "杨千嬅" are the same characters but different questions, and keying
+    them the same meant the filter changed state without changing the query — which
+    is why the button appeared to do nothing.
+  */
+  const [singerOnly, setSingerOnly] = useState('')
+  const effective = singerOnly || trimmed
+  const queryScope = singerOnly ? `singer:${singerOnly}` : `text:${trimmed}`
+
+  const songs = useInfiniteQuery({
+    queryKey: accountQueryKey('song-search', queryScope),
+    queryFn: async ({pageParam}) => {
+      /*
+        Read through the on-disk cache first.
+
+        The catalogue answers this in three to five seconds when it answers at
+        all, so a repeated query should not pay that again. The cache is keyed by
+        query and page offset and bounded by the user's own size setting; see
+        `searchCache` for the eviction policy.
+      */
+      const key = `${queryScope}:${pageParam}`
+      const cached = readCachedSearch<SongPage>(key)
+      if (cached) return cached
+      const page = await searchBilibiliSongs(effective, pageParam)
+      writeCachedSearch(key, page)
+      return page
+    },
+    initialPageParam: 0,
+    getNextPageParam: last => (last.hasMore ? last.nextOffset : undefined),
+    enabled: Boolean(effective),
+    staleTime: 10 * 60_000,
+    gcTime: 30 * 60_000,
+    retry: false
+  })
+
+  if (!trimmed) return null
+
+  if (opened) {
+    return (
+      <SongVersionsPage
+        song={opened}
+        onBack={() => setOpened(null)}
+        onPlayVersion={onPlayVersion}
+        onAddToPlaylist={onAddToPlaylist}
+        onDownload={onDownload}
+      />
+    )
+  }
+
+  if (songs.isPending) {
+    return (
+      <p role="status" className="song-list-status">
+        <LoaderCircle size={16} className="spin" />
+        正在搜索曲库…
+      </p>
+    )
+  }
+  if (songs.isError) {
+    // A failed search is not "no such song". Saying so, with a retry, is the
+    // difference between "the catalogue is down" and "your song does not exist".
+    return (
+      <div className="song-list-status error">
+        <CircleAlert size={16} />
+        <span>搜索失败：{commandErrorMessage(songs.error)}</span>
+        <button type="button" onClick={() => void songs.refetch()}>
+          <RefreshCw size={14} />
+          重试
+        </button>
+      </div>
+    )
+  }
+
+  const items = songs.data.pages.flatMap(page => page.songs)
+  // Every page reports the same total; the first one is the catalogue's count.
+  const total = songs.data.pages[0]?.total ?? items.length
+  if (!items.length) {
+    return (
+      <div className="song-list-empty">
+        <p className="song-list-status">
+          <SearchX size={16} />
+          曲库里没有「{trimmed}」这首歌。
+        </p>
+        {/*
+          An empty catalogue answer is not a dead end: Bilibili still has uploads.
+          Pointing at the other tab is more useful than an apology.
+        */}
+        <p className="song-list-empty-hint">可以到「完整搜索」按 B 站视频找找看。</p>
+        <SingerHint keyword={trimmed} onShowSinger={setSingerOnly} />
+      </div>
+    )
+  }
+
+
+  return (
+    <div className="song-list">
+      <div className="song-list-bar">
+        <span className="song-list-count">
+          {singerOnly ? `${singerOnly} 的歌 · ` : ''}
+          共 {total} 首{items.length < total && ` · 已加载 ${items.length} 首`}
+        </span>
+        {/*
+          The way out of the singer filter. Without it, choosing "只看 TA 的歌"
+          leaves no route back to the mixed result, which is a one-way door.
+        */}
+        {singerOnly && (
+          <button type="button" className="song-list-clear-filter" onClick={() => setSingerOnly('')}>
+            <X size={13} />
+            显示全部结果
+          </button>
+        )}
+        {/*
+          One click turns the whole list into a playlist. Searching a singer and
+          then opening every song to add it is the wrong shape for "I want to hear
+          more of this person".
+        */}
+        <SingerPlaylistButton singer={singerOnly || singer} songs={items} />
+      </div>
+      <div className="song-list-head" aria-hidden="true">
+        <span>#</span>
+        <span>歌名</span>
+        <span>歌手</span>
+        <span>专辑</span>
+        <span>时长</span>
+        <span />
+      </div>
+      {items.map((song, index) => (
+        <SongRow
+          key={`${song.id}:${index}`}
+          song={song}
+          index={index}
+          siblings={items}
+          onOpen={() => setOpened(song)}
+          onPlayVersion={onPlayVersion}
+        />
+      ))}
+      {/*
+        Manual paging, not scroll-triggered.
+        Auto-loading fired as soon as the end came into view, so anything placed
+        under the list — the singer hint, the count — was pushed away the moment
+        it was reached. A button makes the list finite and keeps what is under it
+        where the reader left it.
+      */}
+      {songs.hasNextPage && (
+        <LoadMore
+          busy={songs.isFetchingNextPage}
+          onLoad={() => void songs.fetchNextPage()}
+          label="加载更多歌曲"
+          automatic={false}
+          presentation="button"
+        />
+      )}
+      {/*
+        The same-named-song case: "杨千嬅" is a singer *and* a song, and the list
+        above is the songs. The line underneath says which question was answered and
+        offers the other one, rather than leaving the user to guess.
+      */}
+      <SingerHint keyword={trimmed} onShowSinger={setSingerOnly} />
+    </div>
+  )
+}
+
+/**
+ * "这不是你想找的？" for a query that is also a singer.
+ *
+ * Deliberately quiet: one line below the list, not a banner above it. The song
+ * results are the answer to what was typed; the singer is an offer, and an offer
+ * that competes with the answer is noise.
+ */
+function SingerHint({keyword, onShowSinger}: {readonly keyword: string; readonly onShowSinger: (name: string) => void}) {
+  const singer = useQuery({
+    queryKey: accountQueryKey('singer-lookup', keyword),
+    queryFn: () => lookupSinger(keyword),
+    staleTime: 60 * 60_000,
+    gcTime: 60 * 60_000,
+    retry: false
+  })
+  const match = singer.data
+  if (!match) return null
+  const count = match.songCount > 0 ? `唱过 ${match.songCount} 首` : '的作品'
+  return (
+    <p className="song-singer-hint">
+      <UserRound size={13} />
+      <span>
+        「{match.name}」也是一位歌手，{count}。
+      </span>
+      <button type="button" onClick={() => onShowSinger(match.name)}>
+        只看 TA 的歌
+      </button>
+    </p>
+  )
+}
+
+function SongRow({
+  song,
+  index,
+  siblings,
+  onOpen,
+  onPlayVersion
+}: {
+  readonly song: CatalogSong
+  readonly index: number
+  /** The whole visible list, used to build a queue instead of a one-track play. */
+  readonly siblings: CatalogSong[]
+  readonly onOpen: () => void
+  readonly onPlayVersion: (song: CatalogSong, version: SongVersion, siblings: CatalogSong[]) => void
+}) {
+  // The row's play button needs the version list, which is one request away. It
+  // stays a play-on-open rather than pre-fetching every row: pre-fetching is the
+  // design that made a page cost twenty Bilibili searches.
+  const [loading, setLoading] = useState(false)
+  const playBest = async () => {
+    if (loading) return
+    setLoading(true)
+    try {
+      const versions = await getSongVersions(song)
+      const best = versions.group?.versions[versions.group.best]
+      if (best) onPlayVersion(song, best, siblings)
+    } catch {
+      /* the player reports nothing because nothing started */
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <div className="song-list-row">
+      <button type="button" className="song-list-main" onClick={onOpen} aria-label={`打开 ${song.name} 的版本列表`}>
+        <span className="song-list-index">{index + 1}</span>
+        <Artwork className="song-list-art" src={song.coverUrl || undefined} />
+        <span className="song-list-title">
+          <strong title={song.name}>{song.name}</strong>
+        </span>
+        <span className="song-list-artist" title={song.artist}>
+          {song.artist || '—'}
+        </span>
+        <span className="song-list-album" title={song.album ?? undefined}>
+          {song.album ?? '—'}
+        </span>
+        <span className="song-list-duration">{formatDuration(song.durationSeconds)}</span>
+        <span className="song-list-go">
+          <ChevronRight size={15} />
+        </span>
+      </button>
+      <button
+        type="button"
+        className="song-list-play"
+        aria-label={`播放 ${song.name}`}
+        title="播放最匹配的版本"
+        disabled={loading}
+        onClick={() => void playBest()}
+      >
+        {loading ? <LoaderCircle size={15} className="spin" /> : <Play size={15} fill="currentColor" />}
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Turn the current list into a playlist.
+ *
+ * The run is long — one Bilibili call plus one library write per song — so the
+ * button shows progress and can be stopped. What was already added stays: a
+ * partial playlist named after the singer is still useful.
+ */
+/**
+ * Turn the visible songs into a playlist.
+ *
+ * The label says how many, because "全部" is ambiguous once the list has hundreds
+ * of rows: the button adds the rows on screen, capped, not the singer's whole
+ * catalogue. Saying the number up front is cheaper than a surprise afterwards.
+ */
+function SingerPlaylistButton({singer, songs}: {readonly singer?: string; readonly songs: CatalogSong[]}) {
+  const progress = useSingerPlaylist(state => state.progress)
+  const cancel = useSingerPlaylist(state => state.cancel)
+  const client = useQueryClient()
+  const [done, setDone] = useState('')
+  const count = Math.min(songs.length, 50)
+  const started = progress && !progress.finished
+  if (started) {
+    return (
+      <span className="singer-playlist-running" role="status">
+        <LoaderCircle size={14} className="spin" />
+        {progress.added}/{progress.total}
+        <button type="button" onClick={cancel} disabled={progress.finished || !progress.running}>
+          停止
+        </button>
+      </span>
+    )
+  }
+  if (done) {
+    return (
+      <span className="singer-playlist-done" role="status">
+        <Check size={14} />
+        {done}
+      </span>
+    )
+  }
+  return (
+    <button
+      type="button"
+      className="singer-playlist-button"
+      disabled={!songs.length}
+      title={`把当前加载的 ${count} 首做成一个歌单，每首取最匹配的版本`}
+      onClick={() => {
+        void buildSingerPlaylist(singer ?? '', songs, client).then(() => {
+          const finished = useSingerPlaylist.getState().progress
+          if (finished) setDone(`已建歌单「${finished.playlist}」· ${finished.added} 首`)
+        })
+      }}
+    >
+      <ListPlus size={15} />
+      做成歌单（{count} 首）
+    </button>
+  )
+}
+
+/**
+ * The version list with a kind filter above it.
+ *
+ * For a song with twenty uploads the useful question is usually "where is the
+ * studio take" or "is there a live one", not "which has the highest score". The
+ * filter answers that in one click; the list underneath stays score-ordered, so
+ * the best upload is still the first thing in each kind.
+ */
+function VersionSection({
+  song,
+  group,
+  onPlayVersion,
+  onAddToPlaylist,
+  onDownload
+}: {
+  readonly song: CatalogSong
+  readonly group: SongGroup
+  readonly onPlayVersion: (song: CatalogSong, version: SongVersion, siblings: CatalogSong[]) => void
+  readonly onAddToPlaylist?: (song: CatalogSong, version: SongVersion) => void
+  readonly onDownload?: (song: CatalogSong, version: SongVersion) => void
+}) {
+  const [kind, setKind] = useState<SongVersionKind | 'all'>('all')
+  // Counts come from the whole list, not the filtered one, or the numbers change
+  // as soon as a filter is applied and stop being a way to choose.
+  const counts = useMemo(() => {
+    const tally: Partial<Record<SongVersionKind, number>> = {}
+    for (const version of group.versions) tally[version.kind] = (tally[version.kind] ?? 0) + 1
+    return tally
+  }, [group.versions])
+  const shown = kind === 'all' ? group.versions : group.versions.filter(version => version.kind === kind)
+  // The best index is relative to the unfiltered list; recompute it for the view.
+  const bestIndex = shown.findIndex(version => version.bvid === group.versions[group.best]?.bvid)
+
+  const kinds: {id: SongVersionKind | 'all'; label: string; count: number}[] = [
+    {id: 'all', label: '全部', count: group.versions.length},
+    ...(Object.entries(counts) as [SongVersionKind, number][])
+      .sort((a, b) => b[1] - a[1])
+      .map(([id, count]) => ({id, label: versionKindLabel(id), count}))
+  ]
+
+  return (
+    <>
+      {kinds.length > 2 && (
+        <div className="song-version-filter" role="tablist" aria-label="版本类型">
+          {kinds.map(entry => (
+            <button
+              key={entry.id}
+              type="button"
+              role="tab"
+              aria-selected={kind === entry.id}
+              className={kind === entry.id ? 'active' : undefined}
+              onClick={() => setKind(entry.id)}
+            >
+              {entry.label}
+              <span>{entry.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="song-versions-hint">
+        {kind === 'all' ? `共 ${group.versions.length} 个版本，按匹配度排列` : `共 ${shown.length} 个${versionKindLabel(kind as SongVersionKind)}版本`}
+      </p>
+      <SongVersionList
+        versions={shown}
+        best={bestIndex >= 0 ? bestIndex : 0}
+        onPlay={version => onPlayVersion(song, version, [song])}
+        onAddToPlaylist={onAddToPlaylist ? version => onAddToPlaylist(song, version) : undefined}
+        onDownload={onDownload ? version => onDownload(song, version) : undefined}
+      />
+    </>
+  )
+}
+
+/** The Chinese name for a version kind, for the filter tabs. */
+function versionKindLabel(kind: SongVersionKind): string {
+  switch (kind) {
+    case 'original':
+      return '原唱'
+    case 'live':
+      return '现场'
+    case 'cover':
+      return '翻唱'
+    case 'instrumental':
+      return '演奏'
+    case 'instructional':
+      return '教学'
+    default:
+      return '其他'
+  }
+}
+/** The versions of one song, and the place the user picks from. */
+function SongVersionsPage({
+  song,
+  onBack,
+  onPlayVersion,
+  onAddToPlaylist,
+  onDownload
+}: {
+  readonly song: CatalogSong
+  readonly onBack: () => void
+  readonly onPlayVersion: (song: CatalogSong, version: SongVersion, siblings: CatalogSong[]) => void
+  readonly onAddToPlaylist?: (song: CatalogSong, version: SongVersion) => void
+  readonly onDownload?: (song: CatalogSong, version: SongVersion) => void
+}) {
+  const versions = useQuery({
+    queryKey: accountQueryKey('song-versions', song.id),
+    queryFn: () => getSongVersions(song),
+    staleTime: 10 * 60_000,
+    gcTime: 30 * 60_000,
+    retry: false
+  })
+  const group: SongGroup | null | undefined = versions.data?.group
+  const best = group?.versions[group.best]
+  return (
+    <div className="song-versions-page">
+      <button type="button" className="song-versions-back" onClick={onBack}>
+        <ArrowLeft size={15} />
+        返回列表
+      </button>
+      <header className="song-versions-head">
+        <Artwork className="song-versions-art" src={song.coverUrl || group?.coverUrl || undefined} />
+        <div className="song-versions-copy">
+          <h2>{song.name}</h2>
+          <p>
+            {song.artist || '未知歌手'}
+            {song.album && ` · ${song.album}`}
+            {song.durationSeconds > 0 && ` · ${formatDuration(song.durationSeconds)}`}
+          </p>
+        </div>
+        <div className="song-versions-actions">
+          <button type="button" disabled={!best} onClick={() => best && onDownload?.(song, best)}>
+            <Download size={15} />
+            下载
+          </button>
+          <button type="button" disabled={!best} onClick={() => best && onAddToPlaylist?.(song, best)}>
+            <Plus size={15} />
+            收藏
+          </button>
+        </div>
+      </header>
+      {versions.isPending ? (
+        <p role="status" className="song-list-status">
+          <LoaderCircle size={16} className="spin" />
+          正在 B 站查找这首歌的上传…
+        </p>
+      ) : versions.isError ? (
+        <div className="song-list-status error">
+          <CircleAlert size={16} />
+          <span>{commandErrorMessage(versions.error)}</span>
+          <button type="button" onClick={() => void versions.refetch()}>
+            <RefreshCw size={14} />
+            重试
+          </button>
+        </div>
+      ) : group && group.versions.length > 0 ? (
+        <VersionSection song={song} group={group} onPlayVersion={onPlayVersion} onAddToPlaylist={onAddToPlaylist} onDownload={onDownload} />
+      ) : (
+        <p className="song-list-status">
+          <SearchX size={16} />
+          B 站还没有这首歌的上传。可以到「完整搜索」按视频找找看。
+        </p>
+      )}
+    </div>
+  )
+}

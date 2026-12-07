@@ -1,0 +1,122 @@
+/* The window controls sit above both the browsing surface and the lyric backdrop. */
+:root[data-layout="desktop"] { --desktop-titlebar-height: 30px; }
+
+.desktop-titlebar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 46;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  height: var(--desktop-titlebar-height);
+  color: var(--muted);
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.desktop-titlebar-drag { flex: 1; }
+
+.desktop-window-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+}
+.desktop-window-control {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  min-width: 46px;
+  height: 100%;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  cursor: default;
+  transition: background 120ms ease, color 120ms ease;
+}
+.desktop-window-control:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.desktop-window-control:active { background: color-mix(in srgb, var(--ink) 13%, transparent); }
+.desktop-window-control:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+.desktop-window-control[data-window-control="close"]:hover { color: #fff; background: #e5484d; }
+.desktop-window-control[data-window-control="close"]:active { background: #cf3a3f; }
+.desktop-window-control-glyph { display: grid; place-items: center; pointer-events: none; }
+
+/* Reserve space for controls while the shell and lyric backgrounds still fill the window. */
+.desktop-titlebar + .app-shell { padding-top: var(--desktop-titlebar-height); }
+.desktop-titlebar + .app-shell > :is(.queue-drawer, .sidebar-resize-handle),
+.desktop-titlebar + .app-shell .desktop-lyrics-surface > .lyrics-view {
+  top: var(--desktop-titlebar-height);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-window-control { transition: none; }
+}
+
+/*
+ * Windows frameless windows keep the native resize border only at the top edge
+ * while the undecorated shadow is enabled. These transparent strips restore
+ * edge and corner resizing without changing the window's appearance.
+ */
+.window-resize-handles {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+}
+.window-resize-handle { position: absolute; pointer-events: auto; }
+.window-resize-handle-north {
+  top: 0;
+  left: 8px;
+  right: 8px;
+  height: 4px;
+  cursor: ns-resize;
+}
+.window-resize-handle-south {
+  bottom: 0;
+  left: 12px;
+  right: 12px;
+  height: 5px;
+  cursor: ns-resize;
+}
+.window-resize-handle-west {
+  left: 0;
+  top: 8px;
+  bottom: 12px;
+  width: 5px;
+  cursor: ew-resize;
+}
+.window-resize-handle-east {
+  right: 0;
+  top: 8px;
+  bottom: 12px;
+  width: 5px;
+  cursor: ew-resize;
+}
+.window-resize-handle-north-west {
+  top: 0;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  cursor: nwse-resize;
+}
+.window-resize-handle-north-east {
+  top: 0;
+  right: 0;
+  width: 8px;
+  height: 8px;
+  cursor: nesw-resize;
+}
+.window-resize-handle-south-west {
+  bottom: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  cursor: nesw-resize;
+}
+.window-resize-handle-south-east {
+  bottom: 0;
+  right: 0;
+  width: 12px;
+  height: 12px;
+  cursor: nwse-resize;
+}

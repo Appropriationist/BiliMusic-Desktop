@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101216">
+  <meta name="description" content="浏览 BiliMusic 插件，了解功能、兼容性和作者，在应用内按需安装。">
+  <title>插件市场 · BiliMusic</title>
+  <link rel="icon" href="/assets/app-icon.png">
+  <link rel="stylesheet" href="/style.css?v=plugin-ecosystem-1">
+  <link rel="stylesheet" href="/plugins.css?v=7">
+  <script type="module" src="/plugins.js?v=10"></script>
+</head>
+<body class="plugin-site">
+  <header class="site-header">
+    <div class="nav">
+      <a href="/" class="brand" aria-label="BiliMusic 首页"><img src="/assets/app-icon.png" alt="" width="34" height="34">BiliMusic</a>
+      <nav aria-label="主导航">
+        <a href="/plugins" aria-current="page">插件市场</a>
+        <a href="/#download">下载应用</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap plugin-market">
+    <a id="plugin-back" href="/plugins" class="plugin-back" hidden>‹ 返回市场</a>
+    <div class="plugin-heading plugin-heading-market" id="plugin-heading">
+      <h1 id="plugin-title">插件市场</h1>
+      <p id="plugin-intro">按需扩展你的 BiliMusic。清晰区分官方与社区来源，附维护者、源码仓库与独立反馈入口，可在应用内「设置 → 插件」直接搜索、安装与更新。</p>
+      <div class="plugin-action-links" id="plugin-market-actions" hidden>
+        <a class="button" href="https://github.com/licpp/BiliMusic-Desktop/blob/main/docs/plugin-platform/DEVELOPER.md">开发指南 <span aria-hidden="true">↗</span></a>
+        <a class="button primary" href="https://github.com/licpp/BiliMusic-Plugins">投稿插件 <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+    <div id="plugin-browse" hidden>
+      <form class="plugin-search" role="search" id="plugin-form">
+        <label class="plugin-sr-only" for="plugin-query">搜索插件</label>
+        <span class="plugin-search-icon" aria-hidden="true"></span>
+        <input id="plugin-query" name="q" type="search" maxlength="120" autocomplete="off" placeholder="搜索名称、作者或关键词">
+      </form>
+      <div class="plugin-filters" role="group" aria-label="插件市场筛选">
+        <label><span>排序</span><select id="plugin-sort" name="sort"></select></label>
+        <label><span>分类</span><select id="plugin-category" name="category"></select></label>
+        <label><span>平台</span><select id="plugin-platform" name="platform"></select></label>
+      </div>
+    </div>
+    <p class="plugin-status" id="plugin-status" role="status">正在加载插件目录…</p>
+    <button class="button" id="plugin-retry" type="button" hidden>重新加载</button>
+    <div id="plugin-content"></div>
+    <section class="plugin-developer" id="plugin-developer" aria-labelledby="plugin-developer-title" hidden>
+      <div>
+        <p class="eyebrow">BUILD FOR BILIMUSIC</p>
+        <h2 id="plugin-developer-title">有好点子？写一个属于自己的插件。</h2>
+        <p class="plugin-developer-intro">一套代码与签名包，支持桌面、移动与大屏七端运行。官方 SDK 与 CLI 原生支持 TS / TSX、npm 依赖与本地热重载；在自己仓库发布 Release 后一键 <code>publish</code> 发起纯元数据 PR，通过自动安全与权限审查即可同步官网市场与国内镜像。</p>
+      </div>
+      <div class="command-copy" data-copy-command>
+        <code>npm install @bilimusic/plugin-sdk @bilimusic/plugin-tools
+npx bilimusic-plugin init my-plugin --id author.my-plugin --min-app-version 0.5.0
+npx bilimusic-plugin dev my-plugin
+npx bilimusic-plugin publish my-plugin --release-url &lt;GitHub Release .bmplugin URL&gt;</code>
+        <button class="button" type="button">复制命令</button>
+        <p class="command-copy-status" role="status"></p>
+      </div>
+      <div class="plugin-action-links">
+        <a class="quiet-link" href="https://github.com/licpp/BiliMusic-Desktop/blob/main/docs/plugin-platform/DEVELOPER.md">开发指南 <span aria-hidden="true">↗</span></a>
+        <a class="quiet-link" href="https://github.com/licpp/BiliMusic-Desktop/blob/main/docs/plugin-platform/SDK.md">SDK 契约 <span aria-hidden="true">↗</span></a>
+        <a class="quiet-link" href="https://www.npmjs.com/package/@bilimusic/plugin-tools">npm 工具包 <span aria-hidden="true">↗</span></a>
+        <a class="quiet-link" href="https://github.com/licpp/BiliMusic-Plugins">投稿仓库 <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+    <noscript><p class="plugin-status">请启用 JavaScript 浏览插件。</p></noscript>
+  </main>
+  <footer class="wrap plugin-footer"><a href="/">返回 BiliMusic 官网</a></footer>
+</body>
+</html>

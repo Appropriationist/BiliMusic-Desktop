@@ -1,0 +1,16 @@
+{
+  "kind": "changed",
+  "platforms": [
+    "mac",
+    "mac-intel",
+    "windows",
+    "windows-arm64",
+    "linux-x64-appimage",
+    "linux-x64-deb",
+    "linux-arm64-appimage",
+    "linux-arm64-deb"
+  ],
+  "summary": "桌面端标题栏随页面背景变化，歌词页背景延伸到窗口顶边。",
+  "detail": "标题栏仅保留窗口控制与拖动区域。搜索、主题和账号控件回到原有浏览布局。Windows 与 Linux 支持最大化和还原，macOS 保留系统全屏。",
+  "pr": 37
+}

@@ -1,0 +1,345 @@
+import {readFile} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {build} from 'esbuild'
+import {buildProject} from '../packages/plugin-tools/project.mjs'
+import {buildPluginArchive, readPluginArchive} from '../packages/plugin-tools/archive.mjs'
+
+const source = await build({entryPoints: ['src/features/plugins/theme.ts'], bundle: true, platform: 'node', format: 'esm', write: false})
+const {createExtensionTheme, isPureTheme, selectExtensionTheme, themePalette} = await import('data:text/javascript;base64,' + Buffer.from(source.outputFiles[0].contents).toString('base64'))
+const {manifest, bytes} = await buildProject('plugins/desktop/bilimusic-examples.lantern', {write: false})
+const {files} = readPluginArchive(bytes)
+const declaration = manifest.contributes.themes[0]
+const document = JSON.parse(files.get(declaration.entry))
+const assets = Object.fromEntries([...files].filter(([path]) => path.startsWith('assets/')).map(([path, content]) => [path, content.toString('base64')]))
+const candidate = {plugin: manifest.id, version: manifest.version, theme: {id: declaration.id, document, assets}}
+
+test('Lantern uses the original plugin ID and declares resource-only support across platforms', () => {
+  assert.equal(manifest.id, 'bilimusic-examples.lantern')
+  assert.deepEqual(new Set(manifest.platforms), new Set(['macos', 'windows', 'linux', 'ios', 'android', 'car', 'harmony']))
+  assert.equal(isPureTheme(manifest), true)
+  assert.equal(isPureTheme({...manifest, entry: 'code/main.js'}), false)
+  assert.equal(isPureTheme({...manifest, contributes: {...manifest.contributes, views: []}}), false)
+  assert.ok(files.has(document.backgrounds.app))
+  assert.ok(files.has(document.icons.play))
+  assert.ok(files.has(document.fonts.mono))
+})
+
+test('theme package validation rejects arbitrary CSS, resources outside its bundle and oversized images', () => {
+  function pack(doc, override) {
+    return buildPluginArchive(new Map([...files, [declaration.entry, Buffer.from(JSON.stringify(doc))], ...(override ? [override] : [])]))
+  }
+  assert.throws(() => pack({...document, light: {accent: 'url(https://example.invalid/a.png)'}}), /Invalid plugin theme/)
+  assert.throws(() => pack({...document, fonts: {mono: 'https://example.invalid/font.woff2'}}), /Invalid plugin theme/)
+  assert.throws(() => pack({...document, icons: {play: 'assets/missing.png'}}), /Missing or invalid/)
+  const oversized = Buffer.from(files.get(document.icons.play))
+  oversized.writeUInt32BE(8192, 16)
+  assert.throws(() => pack(document, [document.icons.play, oversized]), /Missing or invalid/)
+})
+
+test('theme contrast normalizes unreadable text, accents and colors from the opposing scheme', () => {
+  const lowContrast = {background: '#eeeeee', surface: '#151515', surfaceRaised: '#ededed', textPrimary: '#eeeeee', textMuted: '#ffffff', accent: '#dddddd', accentForeground: '#222222'}
+  const result = themePalette(lowContrast, 'light')
+  assert.equal(result.background, '#eeeeee')
+  assert.equal(result.surface, '#ffffff')
+  assert.notEqual(result.textPrimary, lowContrast.textPrimary)
+  assert.notEqual(result.textMuted, lowContrast.textMuted)
+  assert.notEqual(result.accent, lowContrast.accent)
+  assert.notEqual(result.accentForeground, lowContrast.accentForeground)
+  assert.equal(themePalette(document.dark, 'dark').background, document.dark.background)
+  assert.equal(themePalette(document.light, 'light').background, document.light.background)
+})
+
+test('desktop theme activation, switching, forced colors and disable only clear occupied variables and fonts', async () => {
+  const styles = new Map([['--plugin-accent-dark', '#11cc55']])
+  const root = {style: {setProperty: (key, value) => styles.set(key, value), removeProperty: key => styles.delete(key)}, dataset: {theme: 'dark'}}
+  const fonts = new Set()
+  const loads = []
+  const OriginalFontFace = globalThis.FontFace
+  globalThis.FontFace = class {
+    load() {
+      return new Promise(resolve => loads.push(resolve))
+    }
+  }
+  try {
+    const controller = createExtensionTheme(root, {fonts})
+    assert.equal(controller.apply(candidate, false), true)
+    assert.equal(root.dataset.extensionTheme, candidate.plugin)
+    assert.equal(styles.get('--base'), '#20160f')
+    assert.equal(styles.get('--cyan'), '#ffb573')
+    assert.match(styles.get('--extension-theme-backgrounds-app'), /^url\("data:image\/png;base64,/)
+    assert.equal(root.dataset.extensionThemeIcons, 'play')
+    assert.equal(controller.apply(candidate, false), false)
+    loads.shift()()
+    await Promise.resolve()
+    assert.equal(fonts.size, 1)
+    assert.equal(styles.get('--extension-theme-font-mono'), '"BiliMusicExtension-mono"')
+    assert.equal(root.dataset.extensionThemeFonts, 'mono')
+
+    root.dataset.theme = 'light'
+    assert.equal(controller.apply(candidate, false), true)
+    assert.equal(styles.get('--base'), '#fff6e8')
+    assert.equal(styles.get('--cyan'), '#993f13')
+    const other = {plugin: 'another.theme', version: '1.0.0', theme: {id: 'default', document: {}, assets: {}}}
+    assert.equal(selectExtensionTheme([candidate, other], other.plugin), other)
+    assert.equal(controller.apply(other, false), true)
+    assert.equal(root.dataset.extensionTheme, other.plugin)
+    assert.equal(styles.has('--extension-theme-backgrounds-app'), false)
+    assert.equal(root.dataset.extensionThemeIcons, undefined)
+    loads.shift()()
+    await Promise.resolve()
+    assert.equal(fonts.size, 0)
+    assert.equal(styles.has('--extension-theme-font-mono'), false)
+
+    assert.equal(controller.apply(candidate, false), true)
+    assert.equal(controller.apply(candidate, true), true)
+    assert.equal(root.dataset.extensionTheme, undefined)
+    assert.deepEqual([...styles], [['--plugin-accent-dark', '#11cc55']])
+
+    assert.equal(controller.apply(candidate, false), true)
+    assert.equal(controller.apply(undefined, false), true)
+    for (const finish of loads) finish()
+    await Promise.resolve()
+    assert.equal(fonts.size, 0)
+    assert.deepEqual([...styles], [['--plugin-accent-dark', '#11cc55']])
+  } finally {
+    globalThis.FontFace = OriginalFontFace
+  }
+})
+
+test('theme variants load by scoped version and a superseded response cannot change the installed appearance', async () => {
+  const runtime = await build({
+    entryPoints: ['src/features/plugins/appearanceRuntime.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    write: false,
+    plugins: [
+      {
+        name: 'test-scoped-ipc',
+        setup(builder) {
+          builder.onResolve({filter: /^@tauri-apps\/api\/core$/}, () => ({path: 'ipc', namespace: 'fixture'}))
+          builder.onLoad({filter: /^ipc$/, namespace: 'fixture'}, () => ({contents: 'export const invoke = (...args) => globalThis.extensionThemeTestInvoke(...args)'}))
+        }
+      }
+    ]
+  })
+  const {installExtensionAppearance} = await import('data:text/javascript;base64,' + Buffer.from(runtime.outputFiles[0].contents).toString('base64'))
+  const rootStyle = new Map()
+  const body = {style: {setProperty: (...args) => rootStyle.set(...args), removeProperty: key => rootStyle.delete(key)}, dataset: {theme: 'dark'}}
+  const window = Object.assign(new EventTarget(), {matchMedia: () => Object.assign(new EventTarget(), {matches: false})})
+  const storage = new Map()
+  const pending = []
+  const globals = {
+    document: {documentElement: body, fonts: new Set()},
+    window,
+    localStorage: {getItem: key => storage.get(key), setItem: (...args) => storage.set(...args)},
+    MutationObserver: class {
+      observe() {}
+      disconnect() {}
+    },
+    extensionThemeTestInvoke: (method, args) => new Promise(resolve => pending.push({method, args, resolve}))
+  }
+  const initial = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))
+  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, {value, configurable: true})
+  const dusk = {plugin: candidate.plugin, version: candidate.version, theme: {...declaration, id: 'dusk'}}
+  const dawn = {plugin: candidate.plugin, version: candidate.version, theme: {...declaration, id: 'dawn'}}
+  let desktop = [dusk, dawn]
+  const chosen = []
+  const disabled = new Set()
+  const ports = {sources: () => desktop, isDisabled: plugin => disabled.has(plugin), changed: value => chosen.push(value)}
+  const layer = installExtensionAppearance(ports)
+  try {
+    layer.refresh()
+    assert.deepEqual(pending[0].args, {pluginId: candidate.plugin, version: candidate.version, themeId: 'dusk'})
+    window.dispatchEvent(new CustomEvent('bilimusic-extension-theme-selected', {detail: {plugin: candidate.plugin, themeId: 'dawn'}}))
+    assert.deepEqual(pending[1].args, {pluginId: candidate.plugin, version: candidate.version, themeId: 'dawn'})
+    pending[1].resolve({...candidate.theme, id: 'dawn'})
+    await Promise.resolve()
+    assert.equal(chosen.at(-1).id, 'dawn')
+    pending[0].resolve({...candidate.theme, id: 'dusk', document: {dark: {background: '#000000'}}})
+    await Promise.resolve()
+    assert.equal(chosen.at(-1).id, 'dawn')
+    assert.equal(rootStyle.get('--base'), document.dark.background)
+    desktop = []
+    layer.refresh()
+    assert.equal(chosen.at(-1), undefined)
+    assert.equal(rootStyle.size, 0)
+
+    const hybrid = {...dawn, plugin: 'test.hybrid'}
+    desktop = [hybrid, {...dusk, pure: true}]
+    layer.refresh()
+    assert.equal(pending.at(-1).args.pluginId, dusk.plugin)
+    pending.at(-1).resolve({...candidate.theme, id: 'dusk'})
+    await Promise.resolve()
+    assert.equal(chosen.at(-1).plugin, dusk.plugin)
+
+    disabled.add(dusk.plugin)
+    desktop = [hybrid]
+    layer.refresh()
+    assert.equal(chosen.at(-1), undefined)
+    assert.equal(storage.get('bilimusic-extension-theme'), 'default:')
+    const restarted = installExtensionAppearance(ports)
+    restarted.refresh()
+    assert.equal(chosen.at(-1), undefined)
+    restarted.stop()
+
+    const otherTheme = {...dawn, plugin: 'test.other', pure: true}
+    window.dispatchEvent(new CustomEvent('bilimusic-extension-theme-selected', {detail: {plugin: otherTheme.plugin, themeId: 'dawn'}}))
+    desktop = [hybrid, {...otherTheme, theme: dusk.theme}, otherTheme]
+    layer.refresh()
+    assert.equal(pending.at(-1).args.themeId, 'dawn')
+    pending.at(-1).resolve({...candidate.theme, id: 'dawn'})
+    await Promise.resolve()
+    assert.equal(chosen.at(-1).plugin, otherTheme.plugin)
+    const reopened = installExtensionAppearance(ports)
+    reopened.refresh()
+    assert.equal(pending.at(-1).args.themeId, 'dawn')
+    reopened.stop()
+  } finally {
+    layer.stop()
+    for (const [key, descriptor] of Object.entries(initial)) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else delete globalThis[key]
+    }
+  }
+})
+
+test('playback icon selectors are compatible with Chrome 66 and cover both host layouts', async () => {
+  const files = ['../src/styles/extension-theme.css', '../src/app/App.tsx', '../src/large-screen/Player.tsx', '../src/large-screen/LargeScreenApp.tsx', '../src/large-screen/main.tsx']
+  const [css, app, player, car, entry] = await Promise.all(files.map(file => readFile(new URL(file, import.meta.url), 'utf8')))
+  assert.doesNotMatch(css, /:has\(/)
+  for (const name of ['previous', 'play', 'pause', 'next', 'queue']) {
+    assert.ok(css.includes(`[data-theme-icon="${name}"]`))
+    assert.ok(app.includes(`<ThemeControlIcon slot="${name}"`))
+    assert.ok(player.includes(`<ThemeControlIcon slot="${name}"`))
+  }
+  assert.ok(car.includes('<ThemeControlIcon slot="queue"'))
+  assert.match(entry, /styles\/extension-theme\.css/)
+  assert.match(css, /-webkit-mask:/)
+})
+
+test('immersive lyric surfaces do not inherit an opaque plugin lyric or dock background', async () => {
+  const [extension, immersive, app] = await Promise.all(['../src/styles/extension-theme.css', '../src/styles/immersive.css', '../src/app/App.tsx'].map(path => readFile(new URL(path, import.meta.url), 'utf8')))
+  assert.match(extension, /:is\(\.app-shell, \.desktop-lyrics-surface, \.mobile-player-surface\):not\(\.lyrics-immersive\) > \.lyrics-view/)
+  assert.equal([...extension.matchAll(/:not\(\.lyrics-immersive\) > \.player-dock/g)].length, 2)
+  assert.match(extension, /backgrounds~="lyrics"\] \.immersive-backdrop \{[\s\S]*?--extension-theme-backgrounds-lyrics/)
+  assert.match(immersive, /\.lyrics-immersive > \.immersive-backdrop \{[^}]*inset:0/)
+  assert.match(immersive, /\.lyrics-immersive \.lyrics-view \{ background:transparent/)
+  assert.match(app, /desktop-lyrics-surface lyrics-immersive/)
+  assert.match(app, /mobile-player-surface lyrics-immersive/)
+})
+
+test('appearance only renders a plugin theme picker when installed theme declarations exist', async () => {
+  const {createRequire} = await import('node:module')
+  const require = createRequire(import.meta.url)
+  const {createElement} = require('react')
+  const {renderToStaticMarkup} = require('react-dom/server')
+  const output = await build({
+    entryPoints: ['src/features/settings/PluginThemeSetting.tsx'],
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    packages: 'external',
+    jsx: 'automatic',
+    loader: {'.css': 'empty'},
+    external: ['../../services/pluginRegistry', '../plugins/host']
+  })
+  const module = {exports: {}}
+  const plugin = {manifest, package: {id: manifest.id}, trusted: true, compatible: true, revoked: false}
+  let installed = []
+  const selectedTheme = {plugin: manifest.id, id: declaration.id}
+  new Function('module', 'require', output.outputFiles[0].text)(module, id => {
+    if (id === '../../services/pluginRegistry') return {usePluginStore: select => select({snapshot: {installed}})}
+    if (id === '../plugins/host') return {useDesktopExtensions: select => select({selectedTheme})}
+    return require(id)
+  })
+  const {PluginThemeSetting} = module.exports
+
+  assert.equal(renderToStaticMarkup(createElement(PluginThemeSetting)), '')
+  installed = [plugin, {...plugin, package: {id: 'demo.other'}, manifest: {...manifest, id: 'demo.other', contributes: {themes: [{...declaration, title: '另一款主题'}]}}}]
+  for (const large of [false, true]) {
+    const html = renderToStaticMarkup(createElement(PluginThemeSetting, {large}))
+    assert.match(html, /插件主题/)
+    assert.match(html, /^<details class="[^"]+">(<summary )/)
+    assert.equal(html.includes('large-setting-row'), large)
+    assert.doesNotMatch(html, /<button|role="combobox"/)
+    assert.match(html, /data-focus="settings-plugin-theme"/)
+    assert.ok(html.includes(declaration.title))
+    assert.doesNotMatch(html, /另一款主题|<select/)
+  }
+})
+
+test('extension palettes override component colors only while active and retain legacy engine fallbacks', async () => {
+  const css = await readFile('src/styles/extension-theme.css', 'utf8')
+  const palette = css.slice(0, css.indexOf(':root[data-extension-theme] :is(code'))
+  const [fallback, mixed] = palette.split('@supports (color: color-mix(in srgb, white, black)) {')
+  assert.ok(mixed, 'Every mixed color must be guarded by feature detection')
+  assert.ok(!fallback.includes('color-mix('))
+  for (const line of palette.split('\n').map(line => line.trim())) {
+    if (line.startsWith(':root')) assert.ok(line.startsWith(':root[data-extension-theme]'), line)
+  }
+  for (const selector of ['.hero', '.primary-action', '.search-field', '.settings-card .theme-options', '.settings-card .theme-options > button.selected']) {
+    assert.ok(palette.includes(`:root[data-extension-theme] ${selector}`), selector)
+    assert.ok(palette.includes(`:root[data-extension-theme][data-theme="light"] ${selector}`), selector)
+  }
+  assert.match(palette, /\.settings-organized \.settings-icon,[\s\S]*\.settings-statistics-entry \.settings-icon/)
+  assert.match(palette, /color: var\(--extension-accent-foreground, #ffffff\);\s+background: var\(--cyan\);/)
+  const themedRule = selector =>
+    fallback
+      .split('}')
+      .map(rule => rule.trim().split('{'))
+      .find(([selectors]) =>
+        selectors
+          .split(',')
+          .map(part => part.trim())
+          .includes(selector)
+      )?.[1] ?? ''
+  for (const selector of [
+    ':root[data-extension-theme] .collection-primary',
+    ':root[data-extension-theme] .collection-actions > button.collection-primary',
+    ':root[data-extension-theme][data-theme="light"] .collection-actions > button.collection-primary',
+    ':root[data-extension-theme][data-layout="large"] .large-primary',
+    ':root[data-extension-theme][data-layout="large"] .large-play',
+    ':root[data-extension-theme] .primary-action',
+    ':root[data-extension-theme] .recommendation-primary'
+  ]) {
+    const declarations = themedRule(selector)
+    assert.match(declarations, /background: var\(--cyan\);/, selector)
+    assert.match(declarations, /color: var\(--extension-accent-foreground, #ffffff\);/, selector)
+  }
+  assert.match(themedRule(':root[data-extension-theme]'), /--brand-accent: var\(--cyan\);/)
+  assert.match(themedRule(':root[data-extension-theme] .collection-filters > button[aria-pressed=true]'), /color: var\(--cyan\);/)
+  assert.match(themedRule(':root[data-extension-theme] input[type="checkbox"].track-select'), /--checkbox-accent: var\(--cyan\);/)
+  assert.doesNotMatch(palette, /var\(--coral\)/)
+  for (const [token, base] of [
+    ['blue', 'cyan'],
+    ['faint', 'muted'],
+    ['range-track', 'panel-raised'],
+    ['extension-accent-tint', 'panel-raised'],
+    ['extension-accent-hover', 'cyan']
+  ]) {
+    assert.ok(fallback.includes(`--${token}: var(--${base});`))
+    assert.ok(mixed.includes(`--${token}: color-mix(`))
+  }
+  for (const block of mixed
+    .split('}')
+    .map(block => block.trim())
+    .filter(Boolean)) {
+    const [selector, declarations] = block.split('{')
+    const selectorKey = selector.trim().replaceAll('\n  ', '\n')
+    const legacy = fallback
+      .split('}')
+      .map(rule => rule.trim().split('{'))
+      .find(([selectors]) => selectors.trim() === selectorKey)?.[1]
+    assert.ok(legacy, selectorKey)
+    for (const declaration of declarations.trim().split('\n')) {
+      const property = declaration.trim().split(':')[0]
+      assert.ok(
+        legacy.split('\n').some(line => line.trim().startsWith(`${property}: `) && line.includes('var(')),
+        property
+      )
+    }
+  }
+})

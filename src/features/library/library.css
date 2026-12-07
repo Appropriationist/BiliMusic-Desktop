@@ -1,0 +1,44 @@
+﻿
+/* ---- Marquee selection ----
+   A drawn box, not the platform's rubber band. The geometry is transform-based so
+   the browser only composites it while the pointer moves; animating width/height
+   instead would relayout the list on every frame and stutter. */
+.library-marquee {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 5;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--cyan) 72%, transparent);
+  border-radius: 6px;
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--cyan) 15%, transparent),
+      color-mix(in srgb, var(--cyan) 8%, transparent)
+    );
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--cyan) 18%, transparent),
+    0 6px 18px color-mix(in srgb, var(--cyan) 14%, transparent);
+  /* Fade in on appearance; the drag itself sets geometry every frame. */
+  animation: marquee-in 90ms ease-out;
+  will-change: transform, width, height;
+}
+
+@keyframes marquee-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Rows light up as the box touches them, so the hit test is visible as it runs. */
+.library-track.selecting {
+  transition: background 90ms ease, box-shadow 90ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .library-marquee { animation: none; }
+  .library-track.selecting { transition: none; }
+}
+
+/* The grid is the positioning context the box measures against. */
+.library-grid { position: relative; }

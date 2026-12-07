@@ -1,0 +1,11 @@
+{
+  "identifier": "immersive-window",
+  "description": "Operate the main window in desktop mini-player mode",
+  "platforms": ["macOS", "windows"],
+  "windows": ["main"],
+  "permissions": [
+    "core:window:allow-hide",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize"
+  ]
+}

@@ -1,0 +1,175 @@
+html:root[data-aux-window="tray"],
+:root[data-aux-window="tray"] body,
+:root[data-aux-window="tray"] #root {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: transparent;
+}
+
+.tray-player {
+  height: 100%;
+  display: grid;
+  /* Artwork row takes what is left; the rest are fixed so the transport never
+     shifts when the title wraps to its single ellipsised line. */
+  grid-template-rows: minmax(48px, 1fr) 18px 38px 30px;
+  gap: 8px;
+  padding: 12px 13px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+  outline: none;
+  /* A window with `shadow(true)` already casts one; an extra inner ring reads
+     as a second border at this size. */
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent) inset;
+}
+
+.tray-player-track {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+}
+
+.tray-player-artwork {
+  width: 46px;
+  height: 46px;
+  border-radius: 9px;
+}
+
+.tray-player-info {
+  display: grid;
+  gap: 3px;
+  line-height: 1.35;
+}
+
+.tray-player-info > * {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tray-player-info strong { font-size: var(--text-13); }
+.tray-player-info span { font-size: var(--text-12); color: var(--muted); }
+
+.tray-player-time {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: var(--text-10);
+  font-variant-numeric: tabular-nums;
+}
+
+.tray-player-time span:last-child { text-align: right; }
+.tray-player-time progress {
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--range-track);
+}
+.tray-player-time progress::-webkit-progress-bar { background: var(--range-track); }
+.tray-player-time progress::-webkit-progress-value { background: var(--cyan); }
+.tray-player-time progress::-moz-progress-bar { background: var(--cyan); }
+
+.tray-player-controls, .tray-player-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.tray-player button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: var(--muted);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease;
+}
+.tray-player button:disabled { opacity: .4; cursor: default; }
+.tray-player button:enabled:hover { background: var(--line); color: var(--ink); }
+.tray-player button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.tray-player-controls button { width: 34px; height: 32px; padding: 0; }
+.tray-player-controls .tray-player-toggle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--base);
+  background: var(--cyan);
+}
+.tray-player-controls .tray-player-toggle:enabled:hover {
+  color: var(--base);
+  background: color-mix(in srgb, var(--cyan) 88%, var(--ink));
+}
+.tray-player-actions {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  padding-top: 4px;
+}
+.tray-player-actions button { height: 24px; padding: 0 7px; font-size: var(--text-11); white-space: nowrap; }
+.tray-player-actions button:last-child:enabled:hover { color: var(--coral); }
+
+/* ---- Progress: a real slider, same drawing as the player dock ---- */
+.tray-player-time input[type='range'] {
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.tray-player-time input[type='range']:disabled { cursor: default; opacity: .5; }
+.tray-player-time input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--cyan) var(--range-fill, 0%),
+    var(--range-track) var(--range-fill, 0%)
+  );
+}
+.tray-player-time input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-top: -3px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--cyan);
+  opacity: .9;
+}
+.tray-player-time input[type='range']:is(:hover, :active)::-webkit-slider-thumb { transform: scale(1.25); opacity: 1; }
+.tray-player-time input[type='range']::-moz-range-track { height: 4px; border: 0; border-radius: 2px; background: var(--range-track); }
+.tray-player-time input[type='range']::-moz-range-progress { height: 4px; border: 0; border-radius: 2px; background: var(--cyan); }
+.tray-player-time input[type='range']::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--cyan); }
+
+/* The artwork row is a button now: it must not look like one until hovered. */
+.tray-player .tray-player-track {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 4px;
+  margin: -4px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  text-align: left;
+  cursor: pointer;
+}
+.tray-player .tray-player-track:hover { background: var(--line); }
+.tray-player .tray-player-info { display: grid; gap: 3px; min-width: 0; }

@@ -1,0 +1,12 @@
+/* Component refinements load after the base styles. Keep this cascade order explicit. */
+@import "./components/artwork.css";
+@import "./components/lyrics.css";
+@import "./components/imports.css";
+@import "./components/metadata.css";
+@import "./components/creators.css";
+@import "./components/library.css";
+@import "./components/settings.css";
+@import "./components/comments.css";
+@import "./components/floating.css";
+@import "./components/downloads.css";
+@import "./components/layout.css";

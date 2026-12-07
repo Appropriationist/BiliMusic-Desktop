@@ -1,0 +1,227 @@
+import {useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent} from 'react'
+import {Check, GripVertical, ListFilter, LoaderCircle, X} from './icons'
+import {accountEpoch} from '../services/accountScope'
+import {useListPreferences, useSaveListPreferences} from '../services/listPreferences'
+import {rankChanges} from '../services/listOrdering'
+import {commandErrorMessage} from '../services/desktopApi'
+import {startListDrag, verticalScrollContainer, type DropSide, type ListDrop} from './listDrag'
+import {moveOrderItem, organizerDrop, type OrganizeItem} from './organizerOrder'
+import '../styles/list-organizer.css'
+
+type SaveOrder = (expected: string[], ordered: string[]) => Promise<void>
+type Draft = {items: OrganizeItem[]; expected: string[]; epoch: number}
+type Drop = ListDrop & {id: string}
+
+export function useOrganizer(items: OrganizeItem[], label: string, options: {saveOrder?: SaveOrder; expected?: string[]; layout?: 'grid' | 'list'} = {}) {
+  const query = useListPreferences(),
+    savePreferences = useSaveListPreferences()
+  const [draft, setDraft] = useState<Draft>()
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState('')
+  const operation = useRef<Draft | undefined>(undefined)
+  const drag = useRef<ReturnType<typeof startListDrag<Drop>>>(undefined)
+  const draggedId = useRef<string | undefined>(undefined)
+  const keyboardFocus = useRef<HTMLButtonElement | undefined>(undefined)
+  const canEdit = items.length >= 2 && (Boolean(options.saveOrder) || !query.isPending)
+  const cancel = () => {
+    operation.current = undefined
+    drag.current?.finish()
+    keyboardFocus.current = undefined
+    setDraft(undefined)
+    setError('')
+    setBusy(false)
+  }
+  useEffect(() => {
+    window.addEventListener('bilimusic-account-changing', cancel)
+    return () => {
+      operation.current = undefined
+      drag.current?.finish()
+      window.removeEventListener('bilimusic-account-changing', cancel)
+    }
+  }, [])
+  useLayoutEffect(() => {
+    const button = keyboardFocus.current
+    keyboardFocus.current = undefined
+    if (!button?.isConnected) return
+    if (document.activeElement !== button) button.focus({preventScroll: true})
+    button.scrollIntoView({block: 'nearest', inline: 'nearest'})
+  }, [draft])
+  const start = () => {
+    const next = {items, expected: options.expected ?? items.map(item => item.id), epoch: accountEpoch()}
+    operation.current = next
+    setDraft(next)
+    setError('')
+  }
+  const finish = async () => {
+    if (!draft || busy || drag.current) return
+    const token = operation.current
+    if (!token) return
+    const current = () => operation.current === token && token.epoch === accountEpoch()
+    const before = options.expected ?? items.map(item => item.id)
+    if (!current() || before.length !== token.expected.length || !token.expected.every((id, index) => id === before[index])) {
+      setError('列表已变化，请取消后重新整理')
+      return
+    }
+    if (draft === token) {
+      cancel()
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const ordered = draft.items.map(item => item.id)
+      if (options.saveOrder) await options.saveOrder(token.expected, ordered)
+      else {
+        const changes = rankChanges(ordered, query.data?.preferences || [])
+        if (changes.length) await savePreferences(changes)
+      }
+      if (current()) cancel()
+    } catch (cause) {
+      if (current()) setError(commandErrorMessage(cause))
+    } finally {
+      if (current()) setBusy(false)
+    }
+  }
+  const move = (id: string, target: string, side: DropSide) => {
+    if (!draft) return
+    const next = moveOrderItem(draft.items, id, target, side)
+    if (next !== draft.items) setDraft({...draft, items: next})
+  }
+  const {draftById, groupIds} = useMemo(() => {
+    const draftById = new Map<string, {group?: string; index: number; name: string}>()
+    const groupIds = new Map<string | undefined, string[]>()
+    for (const {id, group, name} of draft?.items ?? []) {
+      const peers = groupIds.get(group) ?? []
+      draftById.set(id, {group, name, index: peers.length})
+      peers.push(id)
+      groupIds.set(group, peers)
+    }
+    return {draftById, groupIds}
+  }, [draft])
+  const onPointerUp = (event: PointerEvent<HTMLElement>) => {
+    const pointer = drag.current
+    const id = draggedId.current
+    if (pointer?.pointer !== event.pointerId || !id) return
+    const drop = pointer.finish({x: event.clientX, y: event.clientY})
+    if (drop) move(id, drop.id, drop.position)
+  }
+  const cancelPointer = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerId === drag.current?.pointer) drag.current.finish()
+  }
+  return {
+    editing: Boolean(draft),
+    cancel,
+    error,
+    // Preserve slots of fixed entries (e.g. linked folders between folders and collections).
+    order: <T,>(rows: T[], key: (row: T) => string): T[] => {
+      if (!draft) return rows
+      const byId = new Map(rows.map(row => [key(row), row]))
+      const byGroup = new Map([...groupIds].map(([group, ids]) => [group, ids.filter(id => byId.has(id))]))
+      const indices = new Map<string | undefined, number>()
+      return rows.map(row => {
+        const item = draftById.get(key(row))
+        if (!item) return row
+        const index = indices.get(item.group) ?? 0
+        indices.set(item.group, index + 1)
+        const id = byGroup.get(item.group)?.[index]
+        return id === undefined ? row : (byId.get(id) ?? row)
+      })
+    },
+    listProps: {
+      'data-order-list': draft ? '' : undefined,
+      onPointerMove: (event: PointerEvent<HTMLElement>) => {
+        if (event.pointerId === drag.current?.pointer) drag.current.move({x: event.clientX, y: event.clientY})
+      },
+      onPointerUp,
+      onPointerCancel: cancelPointer,
+      onLostPointerCapture: cancelPointer
+    },
+    rowProps: (id: string) => ({'data-order-row': draftById.has(id) ? id : undefined}),
+    handle: (id: string, className = 'action-menu-trigger') => {
+      const item = draftById.get(id)
+      if (!item || !draft) return
+      const peers = groupIds.get(item.group)!
+      const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+        if (event.key === 'Escape' && drag.current) {
+          event.preventDefault()
+          event.stopPropagation()
+          drag.current.finish()
+          return
+        }
+        const step = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : 0
+        if (!step) return
+        event.preventDefault()
+        event.stopPropagation()
+        const destination = peers[item.index + step]
+        if (destination && !drag.current && !busy) {
+          keyboardFocus.current = event.currentTarget
+          move(id, destination, step < 0 ? 'before' : 'after')
+        }
+      }
+      return (
+        <button
+          type="button"
+          className={`${className} order-drag-handle`}
+          disabled={busy || peers.length < 2}
+          title="拖动调整顺序"
+          aria-label={`调整 ${item.name} 的顺序`}
+          aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+          onKeyDown={onKeyDown}
+          onPointerDown={event => {
+            if (!event.isPrimary || event.button !== 0 || drag.current || busy) return
+            const list = event.currentTarget.closest<HTMLElement>('[data-order-list]')
+            const row = event.currentTarget.closest<HTMLElement>('[data-order-row]')
+            const token = operation.current
+            if (!list || !row || !token) return
+            const grid = options.layout === 'grid'
+            const rtl = grid && getComputedStyle(list).direction === 'rtl'
+            const scroller = verticalScrollContainer(list)
+            drag.current = startListDrag({
+              list,
+              row,
+              scroller,
+              header: list.closest('.library-view')?.querySelector<HTMLElement>('.playlist-sticky-toolbar'),
+              pointer: event.pointerId,
+              start: {x: event.clientX, y: event.clientY},
+              kind: 'order',
+              moveX: grid,
+              valid: () => operation.current === token && token.epoch === accountEpoch(),
+              hitTest: (point, origin) =>
+                organizerDrop(list, row, point, origin, grid, rtl, (target, side) => {
+                  const peer = draftById.get(target)
+                  if (!peer || peer.group !== item.group) return false
+                  return side === 'before' ? peer.index !== item.index + 1 : peer.index !== item.index - 1
+                }),
+              onEnd: () => {
+                drag.current = undefined
+                draggedId.current = undefined
+              }
+            })
+            if (drag.current) draggedId.current = id
+          }}
+        >
+          <GripVertical size={18} />
+        </button>
+      )
+    },
+    controls: (
+      <span className="organizer-controls" data-editing={Boolean(draft)}>
+        {draft ? (
+          <>
+            <button type="button" title="取消整理" aria-label="取消整理" disabled={busy} onClick={cancel}>
+              <X size={17} />
+            </button>
+            <button type="button" className="organizer-done" title="完成整理" aria-label="完成整理" disabled={busy} onClick={() => void finish()}>
+              {busy ? <LoaderCircle className="spin" size={17} /> : <Check size={17} />}
+            </button>
+          </>
+        ) : (
+          <button type="button" title={label} aria-label={label} disabled={!canEdit} onClick={start}>
+            <ListFilter size={18} />
+          </button>
+        )}
+      </span>
+    )
+  }
+}
+export type Organizer = ReturnType<typeof useOrganizer>
