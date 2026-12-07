@@ -80,17 +80,19 @@ export function useMarqueeSelection({container, onSelect, items, rowAttribute, e
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return
       /*
-        The press must start on empty space, not on a row's own controls.
+        A press anywhere in the list can start a selection, except on something that
+        has its own meaning.
 
-        "Empty space" is checked by asking whether the target is inside a row: the
-        scroller is usually not the direct target, because the rows fill it, and
-        requiring `target === element` meant the gesture never started at all. What
-        must be excluded is a press on a button, a link or a row, since those have
-        their own meaning.
+        Requiring a press on literal empty space looked right and never fired: the
+        rows fill the list, so there is no empty space to press, and between-row
+        gaps are one or two pixels. A file manager lets you start the drag on a row
+        too — dragging off it is how you select several — and that is what this
+        does. Buttons, links, inputs and the row's own action controls are excluded
+        because pressing those is a different intent.
       */
       const target = event.target as Element | null
       if (!target) return
-      if (target.closest(`[${rowAttribute}], button, a, input, label, [role="button"]`)) return
+      if (target.closest('button, a, input, label, textarea, select, [role="button"], [role="menuitem"]')) return
       const bounds = element.getBoundingClientRect()
       drag.current = {
         startX: event.clientX,

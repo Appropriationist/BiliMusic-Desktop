@@ -128,14 +128,12 @@ export function DownloadsView({active = true, filter = 'all', removal, onNotice,
       */}
       {batch && (
         <div className="batch-message" role="status">
-          {busy ? (cancelled ? '正在停止' : '批量下载中') : cancelled ? '已停止' : '批量下载完成'} · 成功 {batch.completed} / {batch.total} · 跳过 {batch.skipped} · 失败 {batch.failures.length}
-          {busy && (
-            // The same stop control as the dock notice: a user who jumped here
-            // to watch progress should not have to go back to find it.
-            <button type="button" className="collection-flat-button batch-stop" disabled={cancelled} onClick={() => cancel()}>
-              {cancelled ? '停止中…' : '停止下载'}
-            </button>
-          )}
+          {/*
+            Status only. The page above owns the queue's controls, so a second
+            cancel button here duplicated it and gave two places to press for one
+            action.
+          */}
+          {busy ? (cancelled ? '正在停止' : '批量下载中') : cancelled ? '已取消' : '批量下载完成'} · 成功 {batch.completed} / {batch.total} · 跳过 {batch.skipped} · 失败 {batch.failures.length}
           {!!batch.failures.length && (
             <details>
               <summary>查看失败原因</summary>

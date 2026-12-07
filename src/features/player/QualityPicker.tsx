@@ -163,43 +163,33 @@ export function QualityPicker({
       </button>
       {open && (
         <div className="quality-menu" role="menu" aria-label="音质">
-          {TIERS.map((tier, index) => {
-            const resolved = resolveTier(tier.id, choices)
-            /*
-              A tier is checked only if it is the first one that resolves to the
-              selected id.
+          {/*
+            The streams the video actually carries, one row each.
 
-              Several tiers can land on the same stream — a video whose best is
-              134K makes 高 and 标准 both resolve to it — and checking every match
-              showed two ticks for one choice, which reads as a bug. The first
-              match wins; the later ones still list the same number, so the menu
-              stays honest about what each would give you.
-            */
-            const firstMatch = resolved
-              ? TIERS.findIndex(other => resolveTier(other.id, choices)?.id === resolved.id) === index
-              : false
-            const selectedId = resolveTier('best', choices)?.id === selected || selected === 0 ? resolveTier('best', choices)?.id : selected
-            const active = firstMatch && resolved?.id === selectedId
+            A three-tier abstraction was tried and did not survive contact: a video
+            whose best is 134K makes "高" and "标准" resolve to the same stream, so
+            two rows showed one tick and the menu read as broken. Listing the real
+            tracks is honest by construction — one row per stream, one tick, and the
+            numbers are the bitrates that will play.
+          */}
+          {choices.map(choice => {
+            const active = selected === choice.id
             return (
               <button
-                key={tier.id}
+                key={choice.id}
                 type="button"
                 role="menuitemradio"
                 aria-checked={active}
                 className={active ? 'quality-item active' : 'quality-item'}
-                disabled={busy || !resolved}
-                onClick={() => resolved && void change(resolved.id)}
+                disabled={busy}
+                onClick={() => void change(choice.id)}
               >
                 <span>
-                  <strong>{tier.label}</strong>
-                  {/*
-                    The real numbers, always. A tier name that promised 192K on a
-                    132K video was the thing this menu was meant to stop.
-                  */}
+                  <strong>{choice.label}</strong>
                   <small>
-                    {resolved
-                      ? `${resolved.lossless ? '无损' : '有损'} · ${formatRate(resolved.bitrate)}`
-                      : tier.hint}
+                    {choice.audioQuality?.lossless ? '无损' : '有损'}
+                    {(choice.audioQuality?.bitrate ?? 0) > 0 &&
+                      ` · ${Math.round((choice.audioQuality?.bitrate ?? 0) / 1000)} kbps`}
                   </small>
                 </span>
                 {active && <Check size={14} />}

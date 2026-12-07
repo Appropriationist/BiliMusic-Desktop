@@ -303,3 +303,18 @@ html:root[data-aux-window="tray"] .tray-menu-list button {
   min-height: 30px;
   padding-block: 5px;
 }
+
+/* Fill the window, not just the menu.
+   The panel's own height is content-driven, but the window it sits in keeps its
+   last size until the resize lands. Painting the document background as well means
+   the gap is panel-coloured for that frame instead of showing the desktop through
+   the transparent window — the gap reads as part of the panel, and it is gone as
+   soon as the window shrinks. */
+html:root[data-aux-window="tray"],
+html:root[data-aux-window="tray"] body,
+html:root[data-aux-window="tray"] #root {
+  background: var(--panel);
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
+}

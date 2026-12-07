@@ -1,4 +1,4 @@
-﻿/**
+/**
  * The downloads page.
  *
  * Laid out as the user described: a category strip, bulk actions, and rows that
@@ -187,11 +187,20 @@ export function DownloadsPage({active}: {readonly active: boolean}) {
                 <LoaderCircle size={14} className="spin" />
                 {batch ? `${batch.completed}/${batch.total}` : '准备中'}
               </span>
+              {/*
+                Pause holds the queue between files: the current file finishes, then
+                nothing new starts. It is deliberately not an instant halt — cutting
+                a transfer in half leaves a partial file with nothing to resume from.
+
+                Cancel is the one that ends the queue. Named for what it does to the
+                whole batch rather than "stop", which could be read as stopping the
+                current file only.
+              */}
               <button type="button" onClick={paused ? resume : pause}>
                 {paused ? '继续' : '暂停'}
               </button>
               <button type="button" className="danger" onClick={cancel}>
-                停止
+                取消下载
               </button>
             </>
           ) : (
