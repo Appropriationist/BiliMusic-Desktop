@@ -245,3 +245,48 @@
   .downloads-page-bar { gap: 8px; }
   .downloads-bulk button > span { display: none; }
 }
+
+/* ---- Selection toolbar on the downloads page ----
+   Sits directly under the category strip, in the same visual weight as the
+   library's batch bar, so 多选 means the same thing in both places. */
+.downloads-selection-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  background: var(--panel-raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.downloads-selection-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: var(--text-11-5);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.downloads-selection-bar button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--cyan) 40%, var(--line));
+}
+.downloads-selection-bar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.downloads-selection-bar button.danger {
+  color: color-mix(in srgb, var(--coral) 88%, var(--ink));
+  border-color: color-mix(in srgb, var(--coral) 28%, var(--line));
+}
+.downloads-selection-count {
+  color: var(--muted);
+  font-size: var(--text-11-5);
+  font-variant-numeric: tabular-nums;
+  margin-right: auto;
+}

@@ -318,3 +318,26 @@ html:root[data-aux-window="tray"] #root {
   min-height: 0;
   overflow: hidden;
 }
+
+/* The tray window's document must not be stretched to the window height.
+
+   `global.css` sets `html, body, #root { height: 100% }` for the app shell, and it
+   wins over a `[data-aux-window="tray"]` selector on specificity — so the panel sat
+   at its content height with the remaining document height painted below it. That
+   is the空白 in the panel: not a wrong measurement, a fixed height the resize
+   cannot shrink away.
+
+   `!important` is used deliberately here. This is the one place that must override
+   a global rule for a different window, and an id-free selector cannot outrank
+   `#root`. */
+html[data-aux-window='tray'],
+html[data-aux-window='tray'] body,
+html[data-aux-window='tray'] #root {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  width: 100%;
+  min-width: 0 !important;
+  overflow: hidden;
+  background: var(--panel);
+}

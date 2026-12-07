@@ -36,7 +36,8 @@ import {usePlayerStore} from '../player/playerStore'
 import type {DownloadRecord} from '../../domain/downloads'
 import {DownloadsView} from './DownloadsView'
 import {useDownloadBatch} from './downloadBatch'
-import {useDownloadRemoval} from './DownloadRemoval'
+import {canRemoveDownload, useDownloadRemoval} from './DownloadRemoval'
+import {chooseDownload} from './downloadRequest'
 import {DownloadSettingsDialog} from './DownloadSettingsDialog'
 import {confirmOpenFolder} from './downloadFolder'
 import {listDownloads} from '../../services/desktopApi'
@@ -216,6 +217,41 @@ export function DownloadsPage({active}: {readonly active: boolean}) {
         <p role={error ? 'alert' : 'status'} className={error ? 'downloads-note error' : 'downloads-note'}>
           {error || notice}
         </p>
+      )}
+
+      {/*
+        The selection toolbar lives with the button that opens it.
+
+        批量管理 starts the selection in this component, so the actions that operate
+        on it have to be here too. They were left inside the list, which meant the
+        checkboxes appeared with nothing to do with them — the mode opened and the
+        page showed no controls.
+      */}
+      {removal.selecting && (
+        <div className="downloads-selection-bar" role="toolbar" aria-label="已选中项的操作">
+          <button type="button" onClick={() => (removal.selectedCount === removal.eligibleCount ? removal.endBulk() : removal.selectAll(visible.filter(row => canRemoveDownload(row)).map(row => row.id)))}>
+            {removal.selectedCount === removal.eligibleCount && removal.eligibleCount > 0 ? '取消全选' : '全选'}
+          </button>
+          <span className="downloads-selection-count">已选 {removal.selectedCount} 首</span>
+          <button
+            type="button"
+            disabled={!removal.selectedCount}
+            onClick={() => {
+              const tracks = visible.flatMap(row => (removal.ids.has(row.id) && row.track ? [row.track] : []))
+              if (tracks.length) chooseDownload(tracks)
+            }}
+          >
+            <Download size={14} />
+            重新下载
+          </button>
+          <button type="button" className="danger" disabled={!removal.selectedCount} onClick={() => removal.request(visible.filter(row => removal.ids.has(row.id)))}>
+            <Trash2 size={14} />
+            删除所选
+          </button>
+          <button type="button" onClick={removal.endBulk}>
+            完成
+          </button>
+        </div>
       )}
 
       <DownloadsView active={active} filter={filter} removal={removal} onNotice={setNotice} onError={setError} />
