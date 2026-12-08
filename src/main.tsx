@@ -9,6 +9,7 @@ import {installAuxiliaryIconTheme} from './services/extensionIconTheme'
 import {installTextScale} from './services/textScale'
 import {installMainWindowRuntime} from './app/mainWindowRuntime'
 import {installAccent} from './services/accent'
+import {ErrorBoundary} from './shared/ErrorBoundary'
 import {StrictMode, useEffect} from 'react'
 import {installStartupDiagnostics} from './services/diagnostics'
 import {createRoot} from 'react-dom/client'
@@ -70,25 +71,36 @@ const stopAuxiliaryIcons = floating || tray ? installAuxiliaryIconTheme() : unde
 if (stopAuxiliaryIcons) import.meta.hot?.dispose(stopAuxiliaryIcons)
 import.meta.hot?.dispose(stopRuntime)
 function mount() {
+  /*
+    Every window gets a boundary, not just the main one.
+
+    The tray panel and the floating lyrics are separate documents; a crash there
+    leaves an invisible or frozen window with no way to tell what happened, which
+    reads as "the tray stopped working". The boundary is the only thing in each
+    document that can turn that into a message.
+  */
+  const windowLabel = tray ? '托盘面板' : floating ? '桌面歌词' : undefined
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <QueryClientProvider client={queryClient}>
-        {tray ? (
-          <TrayPlayer />
-        ) : floating ? (
-          floatingMode === 'lyrics-unlock' ? (
-            <FloatingLyricsUnlockWindow />
+      <ErrorBoundary label={windowLabel}>
+        <QueryClientProvider client={queryClient}>
+          {tray ? (
+            <TrayPlayer />
+          ) : floating ? (
+            floatingMode === 'lyrics-unlock' ? (
+              <FloatingLyricsUnlockWindow />
+            ) : (
+              <FloatingLyricsWindow />
+            )
           ) : (
-            <FloatingLyricsWindow />
-          )
-        ) : (
-          <>
-            <SubtitleController />
-            <App />
-            <DiagnosticBoot />
-          </>
-        )}
-      </QueryClientProvider>
+            <>
+              <SubtitleController />
+              <App />
+              <DiagnosticBoot />
+            </>
+          )}
+        </QueryClientProvider>
+      </ErrorBoundary>
     </StrictMode>
   )
 }

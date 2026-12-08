@@ -676,3 +676,110 @@ button:disabled{cursor:default;opacity:.45}
   }
 }
 
+
+/* ---- Crash screen ----
+   Shown when a render error unmounts the tree. It must read as "a panel broke", not
+   "your music is gone", so the copy leads with what did not happen and the controls
+   are the two things a user can actually do. */
+.crash-screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--base);
+  z-index: 9999;
+  overflow: auto;
+}
+
+.crash-card {
+  width: min(520px, 100%);
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 26px 28px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 18%);
+}
+
+.crash-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: color-mix(in srgb, var(--coral) 88%, var(--ink));
+  background: color-mix(in srgb, var(--coral) 12%, var(--panel));
+}
+
+.crash-card h1 {
+  margin: 0;
+  font-size: var(--text-17);
+  color: var(--ink);
+}
+
+.crash-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-12-5);
+  line-height: 1.6;
+}
+
+.crash-detail {
+  width: 100%;
+  max-height: 140px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--muted);
+  background: var(--panel-raised);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: var(--text-11);
+}
+
+.crash-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.crash-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 9px;
+  font-size: var(--text-12);
+  cursor: pointer;
+}
+
+.crash-retry {
+  color: var(--on-accent);
+  background: var(--cyan);
+  border: 0;
+}
+
+.crash-retry:hover {
+  filter: brightness(1.06);
+}
+
+.crash-reload {
+  color: var(--ink);
+  background: var(--panel-raised);
+  border: 1px solid var(--line);
+}
+
+.crash-reload:hover {
+  border-color: color-mix(in srgb, var(--cyan) 40%, var(--line));
+}
+
+.crash-hint {
+  color: var(--faint) !important;
+  font-size: var(--text-11) !important;
+}
