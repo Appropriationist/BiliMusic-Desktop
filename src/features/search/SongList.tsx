@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Song search: a paged list of songs, and a version page behind each row.
  *
  * Two separate backend calls, matching two separate questions:
@@ -13,7 +13,7 @@
  * singer's results stopped at a dozen because each row cost a Bilibili search.
  */
 import {useInfiniteQuery, useQuery, useQueryClient} from '@tanstack/react-query'
-import {useMemo, useState} from 'react'
+import {useEffect, useMemo, useState} from 'react'
 import {
   ArrowLeft,
   Check,
@@ -81,6 +81,49 @@ export function SongList({
   */
   const [songTitlesOnly, setSongTitlesOnly] = useState(false)
   const queryScope = `text:${trimmed}`
+  const client = useQueryClient()
+
+  /*
+    Warm the catalogue while the user is still typing.
+
+    The catalogue takes 2–5 s to answer, and the time is all server-side: DNS,
+    connection and transfer are milliseconds, the wait is the endpoint thinking
+    (measured repeatedly; a smaller page size only moves it by ~0.5 s). That cannot
+    be shortened from here.
+
+    What can change is who waits. Typing "林俊杰" takes a second or two on its own,
+    and that time was idle. A short debounce after the last keystroke starts the
+    request, so by the time the query is submitted the answer is often already in
+    the cache — the same request, made earlier rather than faster.
+
+    400 ms is long enough that mid-word keystrokes do not each fire a request (which
+    would be several per search and rude to a free endpoint), and short enough to
+    finish inside normal typing pauses. A burst of eight different queries was
+    answered without any sign of rate limiting, so a handful of these is safe.
+  */
+  useEffect(() => {
+    if (!trimmed) return
+    const timer = setTimeout(() => {
+      const key = accountQueryKey('song-search', `text:${trimmed}`)
+      // Already cached, already loading, or the list is on screen: nothing to do.
+      if (client.getQueryData(key) || client.isFetching({queryKey: key})) return
+      void client.prefetchInfiniteQuery({
+        queryKey: key,
+        queryFn: async () => {
+          const cached = readCachedSearch<SongPage>(`text:${trimmed}:0`)
+          if (cached) return cached
+          const page = await searchBilibiliSongs(trimmed, 0)
+          writeCachedSearch(`text:${trimmed}:0`, page)
+          return page
+        },
+        initialPageParam: 0,
+        // Warm one page only; further pages are fetched when the user scrolls.
+        getNextPageParam: () => undefined,
+        staleTime: 10 * 60_000
+      })
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [trimmed, client])
 
   const songs = useInfiniteQuery({
     queryKey: accountQueryKey('song-search', queryScope),
