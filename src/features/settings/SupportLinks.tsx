@@ -7,9 +7,10 @@
  * linked the upstream author's profile and site, which belong to a different
  * project.
  *
- * So this is deliberately small: one channel that actually works. The full
- * `FeedbackSettings` component stays in the tree, unused, to be brought back
- * when there is a server to receive the reports.
+ * So this is deliberately small: one channel that actually works. The feedback
+ * form itself has been removed rather than left in the tree — a provider that
+ * mounts, listens for events and can still open a dialog for a feature that
+ * cannot submit is a trap, not a placeholder.
  */
 import {MessageSquareText} from '../../shared/icons'
 

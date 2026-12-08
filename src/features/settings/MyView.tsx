@@ -1,13 +1,13 @@
-import {useState} from 'react'
+﻿import {useState} from 'react'
 import {ChartNoAxesColumn, ChevronRight} from '../../shared/icons'
 import {ListeningStatistics} from './ListeningStatistics'
 import {AccountControl} from '../account/AccountControl'
 import {SettingsView} from './SettingsView'
-export function MyView({onOpenExtensions, onOpenPluginSettings, loginRequested}: {readonly onOpenExtensions: () => void; readonly onOpenPluginSettings: () => void; readonly loginRequested: boolean}) {
+export function MyView({onOpenExtensions, onOpenPluginSettings}: {readonly onOpenExtensions: () => void; readonly onOpenPluginSettings: () => void}) {
   const [statisticsOpen, setStatisticsOpen] = useState(false)
   return (
     <section className="my-view">
-      <AccountControl expanded openRequest={Number(loginRequested)} />
+      <AccountControl expanded />
       <button type="button" className="settings-card settings-navigation settings-statistics-entry" onClick={() => setStatisticsOpen(true)}>
         <span className="settings-icon">
           <ChartNoAxesColumn size={20} />

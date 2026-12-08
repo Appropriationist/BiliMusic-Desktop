@@ -1,4 +1,4 @@
-import {ConfirmRemovalDialog} from '../shared/ConfirmRemovalDialog'
+﻿import {ConfirmRemovalDialog} from '../shared/ConfirmRemovalDialog'
 import {LocateCurrentButton} from '../shared/LocateCurrentButton'
 import {useLocateCurrentRow} from '../shared/useLocateCurrentRow'
 import {ThemeControlIcon} from '../shared/ThemeControlIcon'
@@ -8,7 +8,6 @@ import {useUpdateStore} from '../services/updates'
 import {useVisibilityRules} from '../services/contentVisibility'
 import {accountQueryKey} from '../services/queryKeys'
 import {CopyPlaybackDiagnostics, PlaybackErrorText} from '../features/player/PlaybackError'
-import {FeedbackProvider} from '../features/settings/FeedbackSettings'
 import {LargeDownloadDialogHost} from './DownloadDialog'
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
@@ -55,10 +54,7 @@ export function LargeScreenApp() {
   const [route, setRoute] = useState<Route>({kind: 'home'}),
     [tab, setTab] = useState<LibraryTab>('playlists'),
     [query, setQuery] = useState('')
-  const [feedbackLoginRequested, requestFeedbackLogin] = useState(false)
-  useEffect(() => {
-    if (route.kind === 'settings' && feedbackLoginRequested) requestFeedbackLogin(false)
-  }, [route.kind, feedbackLoginRequested])
+
   const history = useRef<ReturnPoint[]>([]),
     main = useRef<HTMLElement>(null),
     restore = useRef<ReturnPoint | undefined>(undefined),
@@ -253,12 +249,7 @@ export function LargeScreenApp() {
   const filterState: [string, (value: string) => void] = [filters[filterKey] || '', value => setFilters(previous => ({...previous, [filterKey]: value}))]
   const active = extensionsDetail ? 'settings' : ['playlist', 'folder', 'collection', 'creator'].includes(route.kind) ? 'library' : route.kind
   return (
-    <FeedbackProvider
-      onLogin={() => {
-        if (route.kind !== 'settings') navigate({kind: 'settings'})
-        requestFeedbackLogin(true)
-      }}
-    >
+    <>
       <div onSubmitCapture={dismissLargeKeyboard} className={`large-shell${embeddedView ? '' : route.kind === 'player' ? ' player-open' : route.kind === 'home' ? ' home-open' : ''}`}>
         <nav className="large-nav" aria-label="主导航">
           <button className="large-brand" aria-label="BiliMusic首页" onClick={() => navigate({kind: 'home'})}>
@@ -327,7 +318,7 @@ export function LargeScreenApp() {
           {route.kind === 'creator' && <LargeCreator route={route} navigate={navigate} replace={setRoute} />}
           {route.kind === 'search' && <LargeSearch kind={searchKind} setKind={setSearchKind} query={query} setQuery={setQuery} navigate={navigate} onBack={back} />}
           {route.kind === 'offline' && <LargeOffline />}
-          {route.kind === 'settings' && <LargeSettings loginRequested={feedbackLoginRequested} onOpenExtensions={() => navigate({kind: 'extensions'})} onOpenPluginSettings={() => navigate({kind: 'plugin-settings'})} />}
+          {route.kind === 'settings' && <LargeSettings onOpenExtensions={() => navigate({kind: 'extensions'})} onOpenPluginSettings={() => navigate({kind: 'plugin-settings'})} />}
           {extensionsDetail && (
             <>
               <header className="recommendation-topbar large-recommendation-topbar">
@@ -448,7 +439,7 @@ export function LargeScreenApp() {
           )
         )}
       </div>
-    </FeedbackProvider>
+    </>
   )
 }
 function LargeHome({navigate, onMore}: {readonly navigate: (r: Route) => void; readonly onMore: (t: Track) => void}) {

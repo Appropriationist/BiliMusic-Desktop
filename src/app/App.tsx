@@ -41,7 +41,6 @@ import {DownloadsPage} from '../features/downloads/DownloadsPage'
 import {PlaylistsView} from '../features/library/PlaylistsView'
 import {PluginSettings} from '../features/settings/PluginSettings'
 import {MyView} from '../features/settings/MyView'
-import {FeedbackProvider} from '../features/settings/FeedbackSettings'
 import {hydrateVisibleTracks} from '../features/sync/librarySync'
 import {LyricsBackdrop} from '../features/lyrics/LyricsBackdrop'
 import {setImmersiveWindow} from '../services/immersiveWindow'
@@ -278,7 +277,6 @@ export function App() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the embedded view must clear the search focus in the same layout pass; deferring it would flash the focused field.
     setSearchFocused(false)
   }, [embeddedView])
-  const [feedbackLoginRequested, requestFeedbackLogin] = useState(false)
   const [libraryTab, setLibraryTab] = useState<'saved' | 'recent'>('saved')
   const [query, setQuery] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
@@ -400,9 +398,7 @@ export function App() {
   const creatorsActive = basePageVisible && activeNav === '关注'
   const settingsActive = basePageVisible && activeNav === '我的'
   const settingsRetained = settingsActive || (Boolean(embeddedView) && activeNav === '我的')
-  useEffect(() => {
-    if (settingsActive && feedbackLoginRequested) requestFeedbackLogin(false)
-  }, [settingsActive, feedbackLoginRequested])
+
   const pluginId = activeNav.startsWith('plugin:') ? activeNav.slice('plugin:'.length) : undefined
   const extensionsSelected = activeNav === '插件' || activeNav === '插件设置' || Boolean(pluginId)
   const extensionsActive = basePageVisible && extensionsSelected
@@ -973,14 +969,7 @@ export function App() {
   }
 
   return (
-    <FeedbackProvider
-      onLogin={() => {
-        resetCollection()
-        setLyricsOpen(false)
-        setActiveNav('我的')
-        requestFeedbackLogin(true)
-      }}
-    >
+    <>
       {desktopChrome && !miniMode && <DesktopTitleBar />}
       <ExtensionTools />
       <PluginPermissionDialog />
@@ -1443,7 +1432,7 @@ export function App() {
               <CreatorsView followed onOpen={openCollection} onOpenFolder={openCreatorFolder} />
             </RetainedStagePage>
             <div className="stage-scroll" ref={settingsScroll} hidden={!settingsActive}>
-              {settingsRetained && <MyView loginRequested={feedbackLoginRequested} onOpenExtensions={() => openExtensions()} onOpenPluginSettings={() => openExtensions('插件设置')} />}
+              {settingsRetained && <MyView onOpenExtensions={() => openExtensions()} onOpenPluginSettings={() => openExtensions('插件设置')} />}
             </div>
             {extensionsSelected && (
               <div className={pluginId ? 'stage-scroll plugin-detail-stage' : 'stage-scroll'} ref={pluginScroll} hidden={!extensionsActive}>
@@ -1652,6 +1641,6 @@ export function App() {
           </button>
         </div>
       )}
-    </FeedbackProvider>
+    </>
   )
 }

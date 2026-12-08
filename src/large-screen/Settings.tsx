@@ -1,4 +1,4 @@
-import {TextSizeSettings} from '../features/settings/TextSizeSettings'
+﻿import {TextSizeSettings} from '../features/settings/TextSizeSettings'
 import {PluginThemeSetting} from '../features/settings/PluginThemeSetting'
 import {PluginIconThemeSetting} from '../features/settings/PluginIconThemeSetting'
 import {LocalDataSettings} from '../features/settings/LocalDataSettings'
@@ -29,7 +29,7 @@ import {useSyncAttention} from '../services/syncAttention'
 import {LargeDialog} from './LargeDialog'
 import {Failure} from './Library'
 
-export function LargeSettings({onOpenExtensions, onOpenPluginSettings, loginRequested}: {readonly onOpenExtensions: () => void; readonly onOpenPluginSettings: () => void; readonly loginRequested: boolean}) {
+export function LargeSettings({onOpenExtensions, onOpenPluginSettings}: {readonly onOpenExtensions: () => void; readonly onOpenPluginSettings: () => void}) {
   const themePreference = useThemeStore(s => s.preference),
     setTheme = useThemeStore(s => s.setTheme),
     followsSystem = systemThemeSupported()
@@ -39,7 +39,7 @@ export function LargeSettings({onOpenExtensions, onOpenPluginSettings, loginRequ
   const [awake, setAwake] = useState(() => localStorage.getItem('large-keep-awake') === 'true')
   return (
     <>
-      <LargeAccount openRequest={Number(loginRequested)} />
+      <LargeAccount />
       <div className="large-settings-common">
         <ExtensionSettingsEntry onOpen={onOpenExtensions} />
         <PluginSettingsEntry onOpen={onOpenPluginSettings} />
@@ -159,7 +159,7 @@ export function LargeSettings({onOpenExtensions, onOpenPluginSettings, loginRequ
   )
 }
 
-function LargeAccount({openRequest}: {readonly openRequest: number}) {
+function LargeAccount({openRequest = 0}: {readonly openRequest?: number}) {
   const client = useQueryClient(),
     profile = useQuery({queryKey: accountQueryKey('account'), queryFn: getAccountProfile, retry: false})
   const [open, setOpen] = useState(false),
