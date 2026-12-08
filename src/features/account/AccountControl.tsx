@@ -10,7 +10,24 @@ import {useEffect, useRef, useState} from 'react'
 import {commandErrorMessage, generateLoginQr, getAccountProfile, inDesktopShell, logoutBilibili, pollLoginQr} from '../../services/desktopApi'
 import {resolveVipBadge, type QrLogin} from '../../domain/account'
 
-export function AccountControl({expanded = false, openRequest = 0}: {readonly expanded?: boolean; readonly openRequest?: number}) {
+export function AccountControl({
+  expanded = false,
+  openRequest = 0,
+  onNavigate
+}: {
+  readonly expanded?: boolean
+  readonly openRequest?: number
+  /**
+   * Navigate somewhere instead of opening the sign-in dialog.
+   *
+   * The account icon appears twice — in the header and on the 我的 page — and it
+   * used to do two different things: the header opened a modal, the page scrolled to
+   * the same account card. Two identical icons with different behaviour is a
+   * puzzle the user has to solve. Both now lead to 我的, where the account card and
+   * every other setting live, and the header passes this callback to get there.
+   */
+  readonly onNavigate?: () => void
+}) {
   const client = useQueryClient()
   const profile = useQuery({queryKey: accountQueryKey('account'), queryFn: getAccountProfile, retry: false})
   const [open, setOpen] = useState(false)
@@ -131,7 +148,20 @@ export function AccountControl({expanded = false, openRequest = 0}: {readonly ex
   const badges = loggedIn && <ProfileBadges level={account?.level} seniorMember={account?.seniorMember} vipActive={account?.vipActive} vipType={account?.vipType} vipTheme={account?.vipTheme} vipLabel={account?.vipLabel} />
   return (
     <>
-      <button type="button" className={expanded ? 'account-entry' : 'avatar'} title={profile.data?.loggedIn ? '查看账号信息' : '登录 B 站账号'} aria-label={profile.data?.loggedIn ? '查看账号信息' : '登录 B 站账号'} onClick={openAccount}>
+      {/*
+        In the header this navigates to 我的; on that page it opens the dialog.
+
+        The header copy has nowhere to show account details, so opening a modal
+        there was a second, thinner version of a page that already exists. One
+        destination, one behaviour, and the icon stops being a question.
+      */}
+      <button
+        type="button"
+        className={expanded ? 'account-entry' : 'avatar'}
+        title={profile.data?.loggedIn ? '账号信息与设置' : '登录 B 站账号'}
+        aria-label={profile.data?.loggedIn ? '账号信息与设置' : '登录 B 站账号'}
+        onClick={onNavigate ?? openAccount}
+      >
         <span className={expanded ? `account-entry-avatar${vipBadge ? ' vip-avatar' : ''}` : undefined} data-vip-tier={vipBadge?.tier}>
           {profile.data?.avatarUrl ? <img src={profile.data.avatarUrl} alt="" referrerPolicy="no-referrer" /> : <UserRound size={expanded ? 28 : 18} />}
         </span>

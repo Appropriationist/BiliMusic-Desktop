@@ -1201,7 +1201,9 @@ export function App() {
                   <button type="button" className="theme-toggle" aria-label={themeActionLabel(themePreference, systemSupported)} title={`${themeActionLabel(themePreference, systemSupported)}（当前${themePreferenceLabel(themePreference)}）`} onClick={() => cycleTheme()}>
                     {themePreference === 'light' ? <Sun size={19} /> : themePreference === 'dark' ? <Moon size={19} /> : <ThemeSystemIcon size={19} />}
                   </button>
-                  <AccountControl />
+                  {/* The header icon goes to 我的 rather than opening its own
+                      dialog: the account card and every setting are there. */}
+                  <AccountControl onNavigate={() => openLibraryPage('我的')} />
                 </div>
               </form>
             )}
