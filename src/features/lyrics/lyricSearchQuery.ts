@@ -8,7 +8,14 @@ let savedEpoch = -1
 
 export function lyricSearchQuery(track: Track, epoch: number): SongQuery {
   const saved = epoch === savedEpoch && epoch === accountEpoch() ? queries.get(track.id) : undefined
-  return saved ?? firstSongQuery(track)
+  if (saved) return saved
+  /*
+    `firstSongQuery` returns nothing when the title folds to empty — a caption made
+    only of brackets. The dialog still needs two strings to put in its fields, and
+    an empty pair is honest: the user types the name and the search runs on what they
+    typed. Returning `undefined` here would break every read of `.title`.
+  */
+  return firstSongQuery(track) ?? {title: '', artist: ''}
 }
 
 export function rememberLyricSearchQuery(track: Track, epoch: number, query: SongQuery) {

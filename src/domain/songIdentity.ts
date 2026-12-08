@@ -170,6 +170,12 @@ const cleanLabels = (text: string) =>
   text
     .replace(/【([^】【]*)】|\[([^[\]]*)\]|\(([^()]*)\)/g, (all: string, a?: string, b?: string, c?: string) => {
       const label = a || b || c || ''
+      /*
+        An empty bracket is a label with nothing in it — "【】发如雪". It carries no
+        information, so it goes regardless of what `isPresentation` would say about
+        an empty string.
+      */
+      if (!label.trim()) return ''
       return isPresentation(label) && !versionSuffix(label) ? '' : all
     })
     /*
@@ -181,9 +187,12 @@ const cleanLabels = (text: string) =>
       closing mark with no opener means everything before it was a label, so it goes.
 
       Only the closing form is handled: an opening bracket with no closer is
-      ambiguous (the label may be the rest of the title) and is left alone.
+      ambiguous (the label may be the rest of the title), and stripping it would
+      damage a title that legitimately ends in one.
     */
     .replace(/^[^【\[]*[】\]]\s*/u, '')
+    // A trailing opening bracket with no closer is noise: nothing can follow it.
+    .replace(/[【\[（(]\s*$/u, '')
     .trim()
 const stripListeningPrefix = (text: string) =>
   text
@@ -278,7 +287,15 @@ export function songQueries(track: SongQueryInput): SongQuery[] {
     else if (trailingArtist && !versionSuffix(trailingArtist[2]) && !isPresentation(trailingArtist[2]) && artistNearSong(trailingArtist[2])) add(trailingArtist[1], artist || artistNearSong(trailingArtist[2]))
     else add(cleaned)
   }
-  return queries.length ? queries.slice(0, 2) : [{title, artist}]
+  /*
+    Every branch above may drop the title entirely — a caption of "【】" or "】】"
+    folds to nothing. Returning `[{title: '', artist}]` then hands the caller a query
+    it will happily send, which is a request with an empty keyword: wasted, and some
+    providers answer it with junk. An empty list says "nothing to search" instead,
+    and `lookupSongs` already skips empty titles.
+  */
+  if (!queries.length) return trimEdges(title) ? [{title: trimEdges(title), artist}] : []
+  return queries.slice(0, 2)
 }
 export const firstSongQuery = (track: SongQueryInput) => songQueries(track)[0]
 

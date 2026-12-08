@@ -54,7 +54,7 @@ export function contentTitle(context: SourceTitleContext) {
   // quotes must not become a song name or silently select one song in a medley.
   if (!context.season && context.partCount === 1 && /录音棚|录音室|戴上耳机听|【(?:私藏馆|音乐分享|音乐推荐)】/.test(title)) {
     const quotes = title.match(/《[^《》]+》|「[^「」]+」|“[^“”]+”/g)
-    if (quotes?.length === 1) return firstSongQuery({title}).title
+    if (quotes?.length === 1) return firstSongQuery({title})?.title ?? title
   }
   return title
 }
