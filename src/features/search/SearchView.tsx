@@ -588,6 +588,9 @@ export function SearchView(props: {readonly query: string; readonly active?: boo
 function SongResultsView({query, active}: {readonly query: string; readonly active?: boolean}) {
   const playFromList = usePlayerStore(state => state.playFromList)
   const [busy, setBusy] = useState('')
+  // Read the cache to find neighbours whose upload is already known, so the queue
+  // can include them without a request.
+  const client = useQueryClient()
 
   /*
     Play, with the rest of the list as the queue.
@@ -613,52 +616,48 @@ function SongResultsView({query, active}: {readonly query: string; readonly acti
       */
       /*
       /*
-        Queue every row, but resolve only the one being played.
+        Queue only what is already playable.
 
-        Resolving the whole list up front cost two requests per song — one to find
-        the song's best upload, one for its parts — so a single play on a page of 24
-        rows sent 48 requests and tripped Bilibili's limiter after a few clicks. That
-        is what "听了几首歌又被限制" was.
+        The catalogue gives a song's name and artist but no Bilibili id — that comes
+        from a per-song lookup. So a queue entry cannot be fabricated for a song that
+        has not been resolved: the id would be a catalogue key, not a BV number, and
+        the player reports `invalid_input` when it tries to open it.
 
-        The player already understands a track with `resolveParts` set: it resolves
-        the parts when playback reaches it, once, at that moment. So the queue holds
-        every row as a placeholder, the clicked song is resolved now, and the rest
-        cost nothing until they are actually played. The transport buttons work
-        across the whole list, and one play costs one request instead of 48.
+        That rules out the two shortcuts tried before. Prefetching every row cost two
+        requests per song (48 for a page of 24) and tripped Bilibili's limiter.
+        Fabricating placeholders produced unplayable entries. What is left is the
+        honest one: the queue holds the clicked song plus any sibling already
+        resolved, and playing a song that is not yet in the queue resolves it then.
       */
       const detail = await getVideoParts(version.bvid)
       const clickedPart = detail.parts[0]
       if (!clickedPart) throw new Error('这个视频没有可播放的分段')
       const clicked = labelTrackWithSong(toTrack(detail, clickedPart), song)
       /*
-        The catalogue's name and artist go on every row, resolved or not: the video's
-        own title is a caption ("【4K修复】发如雪 周杰伦 纵然青史已经成灰"), and lyric
-        search would otherwise have to guess which words are the song.
+        Siblings whose best upload is already known — the ones played earlier in this
+        session. They cost nothing to include and keep the transport buttons useful.
       */
-      const ordered = siblings.map(item =>
-        item.id === song.id
-          ? clicked
-          : labelTrackWithSong(
-              {
-                id: `bilibili:${item.id}:0`,
-                source: {provider: 'bilibili' as const, bvid: item.id, cid: 0, page: 1},
-                title: item.name,
-                displayTitle: item.name,
-                artist: item.artist,
-                album: item.album ?? undefined,
-                coverUrl: item.coverUrl ?? undefined,
-                durationSeconds: item.durationSeconds,
-                liked: false,
-                resolveParts: true
-              },
-              item
-            )
-      )
+      const known: typeof clicked[] = []
+      for (const item of siblings) {
+        if (item.id === song.id) continue
+        const cached = client.getQueryData<{group: {versions: {bvid: string}[]; best: number} | null}>(
+          accountQueryKey('song-versions', item.id)
+        )
+        const best = cached?.group?.versions[cached.group.best]
+        if (!best) continue
+        try {
+          const parts = await getVideoParts(best.bvid)
+          const part = parts.parts[0]
+          if (part) known.push(labelTrackWithSong(toTrack(parts, part), item))
+        } catch {
+          /* an unresolvable neighbour is simply left out of the queue */
+        }
+        // A couple is enough to make the buttons work; more would reintroduce the
+        // request burst this is fixing.
+        if (known.length >= 2) break
+      }
+      const ordered = [clicked, ...known]
 
-      /*
-        Play the whole ordered list with the clicked track as the entry point. The
-        placeholders resolve themselves as the queue advances.
-      */
       await playFromList(ordered, clicked.id, {
         kind: 'video',
         title: song.name || version.title,
