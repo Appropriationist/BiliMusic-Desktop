@@ -248,6 +248,38 @@ export function songQueries(track: SongQueryInput): SongQuery[] {
   // Require exactly one quoted song: medleys and multi-song compilations must
   // not silently receive the lyrics of just their first song.
   const quotes = [...title.matchAll(/《([^《》]+)》|「([^「」]+)」|『([^『』]+)』|“([^“”]+)”|"([^"\n]+)"/g)]
+  /*
+    A quoted title with no closing mark.
+
+    Uploaders truncate: "【Hi-Res·无损】陈小春《街角的晚风" is a real caption, and the
+    only song name in it is the one after 《. Without this, the paired rule above
+    found nothing, the whole caption fell through to the separator branch, and the
+    query became "Res·无损】陈小春《街角的晚风" — garbage that matches no lyrics at
+    all. The automatic match then looked broken.
+
+    An unclosed 《 takes the rest of the string as the song, stopping at the first
+    separator so "《街角的晚风 - 陈小春" still yields both halves.
+  */
+  if (!quotes.length) {
+    const open = /《([^《》]+)$/.exec(title)
+    if (open) {
+      const body = open[1]
+      const split = /^(.{1,80}?)\s*[-—–|]\s*(.{1,80})$/.exec(body)
+      const before = title.slice(0, open.index)
+      const artist = artistNearSong(before)
+      if (split && !artist) {
+        add(trimEdges(split[1]), trimEdges(split[2]))
+        return queries
+      }
+      if (split && artist) {
+        // The artist is already known, so the longer half is the song title.
+        add(trimEdges(body), artist)
+        return queries
+      }
+      add(trimEdges(body), artist)
+      return queries
+    }
+  }
   if (quotes.length === 1) {
     const match = quotes[0]
     const song = (match[1] || match[2] || match[3] || match[4] || match[5]).trim()
