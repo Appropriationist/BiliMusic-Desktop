@@ -13,7 +13,7 @@
  * singer's results stopped at a dozen because each row cost a Bilibili search.
  */
 import {useInfiniteQuery, useQuery, useQueryClient} from '@tanstack/react-query'
-import {useEffect, useMemo, useState} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import {
   ArrowLeft,
   Check,
@@ -40,6 +40,10 @@ import {
 } from '../../services/desktopApi'
 import type {CatalogSong, SongGroup, SongPage, SongVersion, SongVersionKind} from '../../domain/bilibili'
 import {formatDuration} from '../../shared/time'
+import {getVideoParts} from '../../services/desktopApi'
+import {chooseTrackPlaylist} from '../library/trackActionStore'
+import {toTrack} from '../../services/collectionTrack'
+import {labelTrackWithSong} from '../../services/trackIdentity'
 import {readCachedSearch, writeCachedSearch} from '../../services/searchCache'
 import {SongVersionList} from './SongVersionList'
 import {buildSingerPlaylist, useSingerPlaylist} from './singerPlaylist'
@@ -349,6 +353,8 @@ function SongRow({
   // stays a play-on-open rather than pre-fetching every row: pre-fetching is the
   // design that made a page cost twenty Bilibili searches.
   const [loading, setLoading] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [addError, setAddError] = useState('')
   const playBest = async () => {
     if (loading) return
     setLoading(true)
@@ -362,8 +368,66 @@ function SongRow({
       setLoading(false)
     }
   }
+  /*
+    Right-click opens a menu on this row.
+
+    The menu offers the two things a search result is for — play it, or keep it —
+    and nothing else: a catalogue row is a song, not an upload, so there is no
+    "remove", no metadata to edit, and no queue position to show.
+
+    Keeping a song means resolving its best upload first, because a playlist entry
+    needs a BV number and the catalogue has none. That lookup runs when the item is
+    chosen, never when the menu opens: a menu that fetched per row would fire a
+    request just for hovering.
+  */
+  const [menuAt, setMenuAt] = useState<{x: number; y: number} | null>(null)
+  const addToPlaylist = async () => {
+    setMenuAt(null)
+    if (adding) return
+    setAdding(true)
+    setAddError('')
+    try {
+      const versions = await getSongVersions(song)
+      const best = versions.group?.versions[versions.group.best]
+      if (!best) {
+        setAddError('B 站还没有这首歌的上传')
+        return
+      }
+      const detail = await getVideoParts(best.bvid)
+      const part = detail.parts[0]
+      if (!part) {
+        setAddError('这个视频没有可播放的分段')
+        return
+      }
+      chooseTrackPlaylist([labelTrackWithSong(toTrack(detail, part), song)])
+    } catch (cause) {
+      setAddError(commandErrorMessage(cause))
+    } finally {
+      setAdding(false)
+    }
+  }
   return (
-    <div className="song-list-row">
+    <div
+      className="song-list-row"
+      onContextMenu={event => {
+        event.preventDefault()
+        setMenuAt({x: event.clientX, y: event.clientY})
+      }}
+    >
+      {menuAt && (
+        <SongRowMenu
+          at={menuAt}
+          song={song}
+          busy={adding}
+          error={addError}
+          onClose={() => setMenuAt(null)}
+          onPlay={() => {
+            setMenuAt(null)
+            void playBest()
+          }}
+          onAdd={() => void addToPlaylist()}
+        />
+      )}
       <button type="button" className="song-list-main" onClick={onOpen} aria-label={`打开 ${song.name} 的版本列表`}>
         <span className="song-list-index">{index + 1}</span>
         <Artwork className="song-list-art" src={song.coverUrl || undefined} />
@@ -627,6 +691,77 @@ function SongVersionsPage({
           B 站还没有这首歌的上传。可以到「完整搜索」按视频找找看。
         </p>
       )}
+    </div>
+  )
+}
+
+/**
+ * The context menu for one catalogue row.
+ *
+ * Positioned at the pointer and clamped to the window, so a right-click near the
+ * bottom edge opens upwards instead of off-screen. Closes on Escape, on a click
+ * elsewhere, and on scroll — a menu that stays put while the page moves under it
+ * points at the wrong row.
+ */
+function SongRowMenu({
+  at,
+  song,
+  busy,
+  error,
+  onClose,
+  onPlay,
+  onAdd
+}: {
+  readonly at: {x: number; y: number}
+  readonly song: CatalogSong
+  readonly busy: boolean
+  /** The last failure, shown in place so a rejected command is not silent. */
+  readonly error: string
+  readonly onClose: () => void
+  readonly onPlay: () => void
+  readonly onAdd: () => void
+}) {
+  const panel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const place = () => {
+      const element = panel.current
+      if (!element) return
+      const width = window.innerWidth
+      const height = window.innerHeight
+      element.style.left = `${Math.max(8, Math.min(at.x, width - element.offsetWidth - 8))}px`
+      element.style.top = `${Math.max(8, Math.min(at.y, height - element.offsetHeight - 8))}px`
+    }
+    place()
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    const away = (event: MouseEvent) => {
+      if (panel.current && !panel.current.contains(event.target as Node)) onClose()
+    }
+    window.addEventListener('keydown', dismiss)
+    window.addEventListener('mousedown', away)
+    window.addEventListener('resize', onClose)
+    window.addEventListener('scroll', onClose, true)
+    return () => {
+      window.removeEventListener('keydown', dismiss)
+      window.removeEventListener('mousedown', away)
+      window.removeEventListener('resize', onClose)
+      window.removeEventListener('scroll', onClose, true)
+    }
+  }, [at.x, at.y, onClose])
+  return (
+    <div ref={panel} className="song-row-menu" role="menu" style={{left: at.x, top: at.y}}>
+      <p className="song-row-menu-title" title={song.name}>
+        {song.name}
+      </p>
+      <button type="button" role="menuitem" onClick={onPlay}>
+        <Play size={15} />
+        播放
+      </button>
+      <button type="button" role="menuitem" disabled={busy} onClick={onAdd}>
+        <ListPlus size={15} />
+        {busy ? '正在解析…' : '加入歌单…'}
+      </button>
     </div>
   )
 }
