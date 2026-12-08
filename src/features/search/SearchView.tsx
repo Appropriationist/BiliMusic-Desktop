@@ -611,57 +611,55 @@ function SongResultsView({query, active}: {readonly query: string; readonly acti
         next/previous controls need to feel like a player rather than a repeat
         button; the list can be paged for more.
       */
-      const batch = siblings.slice(0, 24)
       /*
-        Each track carries the catalogue's song name and artist.
+      /*
+        Queue every row, but resolve only the one being played.
 
-        The video's own title is written by the uploader — "【4K修复】发如雪 周杰伦
-        纵然青史已经成灰" — and lyric search then has to guess which words are the
-        song. The catalogue already knows: name 「发如雪」, artist 「周杰伦」. Putting
-        those on the track means the lyrics lookup, the metadata dialog and the
-        tray all start from the real identity instead of a caption.
+        Resolving the whole list up front cost two requests per song — one to find
+        the song's best upload, one for its parts — so a single play on a page of 24
+        rows sent 48 requests and tripped Bilibili's limiter after a few clicks. That
+        is what "听了几首歌又被限制" was.
+
+        The player already understands a track with `resolveParts` set: it resolves
+        the parts when playback reaches it, once, at that moment. So the queue holds
+        every row as a placeholder, the clicked song is resolved now, and the rest
+        cost nothing until they are actually played. The transport buttons work
+        across the whole list, and one play costs one request instead of 48.
       */
-      const resolved = await Promise.all(
-        batch.map(async (item, index) => {
-          try {
-            // The clicked row's version is already known: do not re-resolve it.
-            if (item.id === song.id) {
-              const detail = await getVideoParts(version.bvid)
-              const part = detail.parts[0]
-              return part ? {index, track: labelTrackWithSong(toTrack(detail, part), item)} : null
-            }
-            const versions = await getSongVersions(item)
-            const best = versions.group?.versions[versions.group.best]
-            if (!best) return null
-            const detail = await getVideoParts(best.bvid)
-            const part = detail.parts[0]
-            return part ? {index, track: labelTrackWithSong(toTrack(detail, part), item)} : null
-          } catch {
-            return null
-          }
-        })
-      )
-      const ordered = resolved
-        .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry))
-        .sort((a, b) => a.index - b.index)
-        .map(entry => entry.track)
-
-      const chosen = ordered.find(track => track.source.bvid === version.bvid)
-      if (chosen) {
-        await playFromList(ordered, chosen.id, {
-          kind: 'video',
-          title: song.name || version.title,
-          collectionRef: version.bvid
-        })
-        return
-      }
-      // The chosen row did not survive the batch (its parts failed to resolve);
-      // play it alone rather than starting a neighbour by accident.
       const detail = await getVideoParts(version.bvid)
-      const part = detail.parts[0]
-      if (!part) throw new Error('这个视频没有可播放的分段')
-      const track = labelTrackWithSong(toTrack(detail, part), song)
-      await playFromList([track], track.id, {
+      const clickedPart = detail.parts[0]
+      if (!clickedPart) throw new Error('这个视频没有可播放的分段')
+      const clicked = labelTrackWithSong(toTrack(detail, clickedPart), song)
+      /*
+        The catalogue's name and artist go on every row, resolved or not: the video's
+        own title is a caption ("【4K修复】发如雪 周杰伦 纵然青史已经成灰"), and lyric
+        search would otherwise have to guess which words are the song.
+      */
+      const ordered = siblings.map(item =>
+        item.id === song.id
+          ? clicked
+          : labelTrackWithSong(
+              {
+                id: `bilibili:${item.id}:0`,
+                source: {provider: 'bilibili' as const, bvid: item.id, cid: 0, page: 1},
+                title: item.name,
+                displayTitle: item.name,
+                artist: item.artist,
+                album: item.album ?? undefined,
+                coverUrl: item.coverUrl ?? undefined,
+                durationSeconds: item.durationSeconds,
+                liked: false,
+                resolveParts: true
+              },
+              item
+            )
+      )
+
+      /*
+        Play the whole ordered list with the clicked track as the entry point. The
+        placeholders resolve themselves as the queue advances.
+      */
+      await playFromList(ordered, clicked.id, {
         kind: 'video',
         title: song.name || version.title,
         collectionRef: version.bvid
