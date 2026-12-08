@@ -172,6 +172,18 @@ const cleanLabels = (text: string) =>
       const label = a || b || c || ''
       return isPresentation(label) && !versionSuffix(label) ? '' : all
     })
+    /*
+      Remove a dangling bracket and the label it was meant to wrap.
+
+      Titles come from uploaders and are often truncated: "/24bit】DAN DAN心魅かれてく"
+      is missing its opening bracket, so the paired rule above never matched and the
+      fragment stayed in the song name — which then matched no lyrics at all. A
+      closing mark with no opener means everything before it was a label, so it goes.
+
+      Only the closing form is handled: an opening bracket with no closer is
+      ambiguous (the label may be the rest of the title) and is left alone.
+    */
+    .replace(/^[^【\[]*[】\]]\s*/u, '')
     .trim()
 const stripListeningPrefix = (text: string) =>
   text

@@ -60,18 +60,14 @@ export function TrackLyricsDialog({track, stored: currentSelection, onClose, onS
       const provider = providers.find(item => item.key === source)
       if (provider) {
         const found = await searchPluginLyrics(provider, title.trim(), artist.trim(), track.durationSeconds)
-        if (!applies()) return
-        const ranked = rankLyricCandidates(found, title, artist, track.durationSeconds)
-        setResults(ranked)
-        await autoApply(ranked, applies)
+        if (applies()) setResults(rankLyricCandidates(found, title, artist, track.durationSeconds))
         return
       }
       const result = await searchLyrics(title.trim(), artist.trim() || undefined, true)
-      if (!applies()) return
-      const ranked = rankLyricCandidates(result.candidates, title, artist, track.durationSeconds)
-      setResults(ranked)
-      setSearchWarning(result.warning || '')
-      await autoApply(ranked, applies)
+      if (applies()) {
+        setResults(rankLyricCandidates(result.candidates, title, artist, track.durationSeconds))
+        setSearchWarning(result.warning || '')
+      }
     } catch (cause) {
       if (applies()) {
         setResults([])
@@ -79,44 +75,6 @@ export function TrackLyricsDialog({track, stored: currentSelection, onClose, onS
       }
     } finally {
       if (applies()) setLoading(false)
-    }
-  }
-  /**
-   * Apply the obvious candidate without asking.
-   *
-   * The dialog exists to get lyrics onto a track, so when the search already found
-   * the right record there is nothing to decide — making the user press a button to
-   * confirm "yes, those are the lyrics" is a step that adds nothing. The bar for
-   * "obvious" is `chooseAutomaticLyrics`, the same rule batch matching uses: exact
-   * title, matching artist, duration within a small tolerance. Anything less
-   * confident stays a list, because a wrong lyric silently applied is worse than
-   * one more click.
-   */
-  /*
-    Declared with `function` rather than `const` so it is hoisted.
-
-    `search` above needs it, and `choose`/`save` below define what it calls; a
-    `const` arrow would be in the temporal dead zone at the point of use and throw
-    the first time a search ran.
-  */
-  async function autoApply(ranked: LyricCandidate[], applies: () => boolean) {
-    // Only on the first search for this dialog. After the user has changed a field
-    // or pressed search again, they are asking to see options, not for a decision.
-    if (autoApplied.current) return
-    const chosen = chooseAutomaticLyrics(track, ranked, {title: title.trim(), artist: artist.trim()})
-    if (!chosen || !applies()) return
-    autoApplied.current = true
-    try {
-      /*
-        Respect the user's metadata preference, the same one the checkbox in the
-        chooser writes. Auto-applying lyrics must not quietly do something the
-        manual path would not: if the box is unticked, only the lyrics are stored.
-      */
-      await choose(chosen, matchMetadata)
-    } catch (cause) {
-      // The list is already on screen; a failed auto-apply just means the user
-      // picks from it, which is where they would have been anyway.
-      if (applies()) setError(commandErrorMessage(cause))
     }
   }
   useEffect(() => {
