@@ -68,12 +68,20 @@ test('application glyphs import Lucide only through the shared icon layer', asyn
 })
 
 test('hand-drawn UI glyphs are theme fallbacks except for Bilibili profile badges', async () => {
+  /*
+    Paths are normalised to forward slashes here because `sources()` already does
+    that to what it returns. Using `join()` for the allowlist produced backslashes
+    on Windows, so the comparison never matched, `continue` never ran, and the two
+    files that are supposed to hold glyphs were reported as violations. The test
+    failed on Windows for that reason and not because of anything in `src`.
+  */
+  const posix = path => join(...path).replaceAll('\\', '/')
   const fallbacks = new Map([
-    [join('src', 'features', 'collections', 'CreatorFolderArtwork.tsx'), 'folderPatterns[index].slot'],
-    [join('src', 'shared', 'ThemeSystemIcon.tsx'), '"theme-system"']
+    [posix(['src', 'features', 'collections', 'CreatorFolderArtwork.tsx']), 'folderPatterns[index].slot'],
+    [posix(['src', 'shared', 'ThemeSystemIcon.tsx']), '"theme-system"']
   ])
   for (const [path, text] of await sources('src', /\.tsx?$/)) {
-    if (path === join('src', 'shared', 'icons.tsx') || path === join('src', 'features', 'account', 'ProfileBadges.tsx')) continue
+    if (path === posix(['src', 'shared', 'icons.tsx']) || path === posix(['src', 'features', 'account', 'ProfileBadges.tsx'])) continue
     const hasSvg = /<svg\b/i.test(text)
     if (fallbacks.has(path)) assert.ok(hasSvg && text.includes('<AppIcon name=') && text.includes(fallbacks.get(path)), path)
     else assert.ok(!hasSvg, path)

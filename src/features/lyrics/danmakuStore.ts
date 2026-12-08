@@ -24,16 +24,37 @@ const DANMAKU_DENSITY_DEFAULT = 3
 const SIZE_DEFAULT = 1
 const OPACITY_DEFAULT = 0.8
 
+/**
+ * Read a stored string, tolerating a platform with no `localStorage`.
+ *
+ * These run at module load, when the store is created. In a WebView there is always
+ * a `localStorage`, but this module is also evaluated in tests and in any host that
+ * imports it before the DOM exists — and a bare `localStorage.getItem` there throws
+ * during import, which fails the whole module rather than one setting. Storage can
+ * also be blocked outright, so the read has to survive that too.
+ */
+function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
 /** Clamp a stored number into a usable range, falling back when unparsable. */
 function readNumber(key: string, fallback: number, min: number, max: number): number {
-  const raw = Number(localStorage.getItem(key))
+  const stored = readStored(key)
+  // `Number(null)` is 0, which would turn "never set" into a real value at the
+  // bottom of the range. Absent is absent, not zero.
+  if (stored === null) return fallback
+  const raw = Number(stored)
   if (!Number.isFinite(raw)) return fallback
   return Math.min(max, Math.max(min, raw))
 }
 
 function readVisible(): boolean {
   // Danmaku is on unless it was explicitly turned off.
-  return localStorage.getItem(VISIBLE_KEY) !== 'false'
+  return readStored(VISIBLE_KEY) !== 'false'
 }
 
 /** Write through, and never let a blocked storage throw out of a click handler. */

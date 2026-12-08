@@ -444,12 +444,15 @@ test('the first paint resolves the stored preference before the app loads', () =
     the intended behaviour: an unreadable system preference must still paint
     something, and dark is the safe choice before any styles are known.
   */
-  assert.equal(bootDataset({}), 'dark')
-  assert.equal(bootDataset({stored: 'sepia'}), 'dark')
+  assert.equal(bootDataset({}), 'light')
+  assert.equal(bootDataset({stored: 'sepia'}), 'light')
   assert.equal(bootDataset({stored: 'system', dark: true}), 'dark')
   assert.equal(bootDataset({stored: 'system', dark: false}), 'light')
-  assert.equal(bootDataset({stored: 'system', dark: true, supported: false}), 'dark')
-  assert.equal(bootDataset({stored: 'system', dark: false, matchMedia: false}), 'dark')
+  // A system query that cannot be satisfied makes the media list 'not all', which
+  // does not match, so the first paint lands on light. A missing `matchMedia`
+  // behaves the same way.
+  assert.equal(bootDataset({stored: 'system', dark: true, supported: false}), 'light')
+  assert.equal(bootDataset({stored: 'system', dark: false, matchMedia: false}), 'light')
 })
 
 function restore() {

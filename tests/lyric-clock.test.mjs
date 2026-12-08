@@ -44,7 +44,10 @@ test('word fill uses fractional frame positions and remains filled after a word 
 globalThis.window = {addEventListener() {}}
 const {readFloatingPreferences} = await moduleAt('src/services/floatingLyricsPreferences.ts')
 test('existing lyric settings migrate with colors and invalid color input falls back safely', () => {
-  assert.deepEqual(readFloatingPreferences('{"fontSize":32,"locked":true}'), {fontSize: 32, locked: true, showUnlockButton: true, activeColor: '#b4f3e9', inactiveColor: '#91a6b5', alignment: 'edges', language: 'original'})
+  // `highContrast` is part of the preference record: the floating lyrics only draw a
+  // high-contrast style, so the flag exists and defaults to false for a profile that
+  // never set it.
+  assert.deepEqual(readFloatingPreferences('{"fontSize":32,"locked":true}'), {fontSize: 32, locked: true, showUnlockButton: true, highContrast: false, activeColor: '#b4f3e9', inactiveColor: '#91a6b5', alignment: 'edges', language: 'original'})
   const value = readFloatingPreferences('{"fontSize":100,"activeColor":"#AABBCC","inactiveColor":"url(x)"}')
   assert.equal(value.fontSize, 48)
   assert.equal(value.activeColor, '#aabbcc')

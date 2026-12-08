@@ -120,9 +120,16 @@ test('failed downloads are retryable and stale progress cannot overwrite a newer
 })
 test('startup check is automatic, shared across mounts and does not download or install', async () => {
   let calls = []
+  /*
+    The server reporting something *older* than the installed build is the "ahead"
+    case. This used to return 0.1.0, which was ahead when the app was 0.0.x of the
+    upstream line; this fork reports 0.0.1, so 0.1.0 is now a genuine upgrade and the
+    status became "available". Pinning an older version keeps the case the test is
+    actually about, and keeps working whatever the current version becomes.
+  */
   const a = setup(async cmd => {
     calls.push(cmd)
-    return {...newer, version: '0.1.0'}
+    return {...newer, version: '0.0.0'}
   })
   const stop = a.startUpdateChecks()
   assert.equal(a.startUpdateChecks(), stop)
