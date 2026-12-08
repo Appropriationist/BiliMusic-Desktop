@@ -25,7 +25,6 @@ import {SettingsDisclosure} from './SettingsDisclosure'
 import {systemThemeSupported, useThemeStore} from '../../services/theme'
 import {ThemeSystemIcon} from '../../shared/ThemeSystemIcon'
 import {accents, useAccentStore} from '../../services/accent'
-import {WallpaperSettings} from './WallpaperSettings'
 import {useEffect, useState, type CSSProperties} from 'react'
 import {useQuery} from '@tanstack/react-query'
 import {commandErrorMessage, inDesktopShell} from '../../services/desktopApi'
@@ -130,7 +129,6 @@ export function SettingsView({embedded = false, onOpenExtensions, onOpenPluginSe
               ))}
             </div>
           </div>
-          <WallpaperSettings />
           <TextSizeSettings />
           <PluginThemeSetting />
           <PluginIconThemeSetting />
