@@ -1,4 +1,4 @@
-//! Search that answers with songs, and a second call that answers with versions.
+﻿//! Search that answers with songs, and a second call that answers with versions.
 //!
 //! The two questions are separate, and separating them is what makes each one
 //! usable:
@@ -369,8 +369,8 @@ pub async fn catalog_probe(query: &str, offset: usize, limit: usize) -> Result<C
 /// Fetch one page of catalogue search results.
 async fn soso_page(query: &str, offset: usize, limit: usize) -> Result<CataloguePage, String> {
     let client = reqwest::Client::builder()
-        .connect_timeout(std::time::Duration::from_secs(4))
-        .timeout(std::time::Duration::from_secs(8))
+        .connect_timeout(std::time::Duration::from_secs(6))
+        .timeout(std::time::Duration::from_secs(20))
         .build()
         .map_err(|_| "无法建立到曲库的连接".to_owned())?;
     soso_search(&client, query, offset, limit).await
@@ -530,7 +530,7 @@ async fn soso_search(
             Ok(response) => response.status().is_server_error(),
             Err(error) => error.is_timeout() || error.is_connect() || error.is_request(),
         };
-        if !retry || attempt >= 3 {
+        if !retry || attempt >= 2 {
             return Err(if retry {
                 "曲库暂时不可用，请稍后重试"
             } else {
