@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Song search: a paged list of songs, and a version page behind each row.
  *
  * Two separate backend calls, matching two separate questions:
@@ -111,9 +111,14 @@ export function SongList({
   if (!trimmed) return null
 
   if (opened) {
+    // The list the user came from, so the queue is that list rather than one song.
+    // It is read here because the version page renders before the list below has
+    // computed its own copy.
+    const fromList = songs.data?.pages.flatMap(page => page.songs) ?? []
     return (
       <SongVersionsPage
         song={opened}
+        siblings={fromList}
         onBack={() => setOpened(null)}
         onPlayVersion={onPlayVersion}
         onAddToPlaylist={onAddToPlaylist}
@@ -417,12 +422,14 @@ function SingerPlaylistButton({singer, songs}: {readonly singer?: string; readon
 function VersionSection({
   song,
   group,
+  siblings,
   onPlayVersion,
   onAddToPlaylist,
   onDownload
 }: {
   readonly song: CatalogSong
   readonly group: SongGroup
+  readonly siblings: CatalogSong[]
   readonly onPlayVersion: (song: CatalogSong, version: SongVersion, siblings: CatalogSong[]) => void
   readonly onAddToPlaylist?: (song: CatalogSong, version: SongVersion) => void
   readonly onDownload?: (song: CatalogSong, version: SongVersion) => void
@@ -471,7 +478,13 @@ function VersionSection({
       <SongVersionList
         versions={shown}
         best={bestIndex >= 0 ? bestIndex : 0}
-        onPlay={version => onPlayVersion(song, version, [song])}
+        // Pass the song list, not a single-entry array.
+        //
+        // The previous version passed `[song]`, which made the queue exactly one
+        // track long — so inside a song's page, next/previous restarted the same
+        // song. The queue should be what the user was browsing: the songs in the
+        // list they came from, with this song already in it.
+        onPlay={version => onPlayVersion(song, version, siblings)}
         onAddToPlaylist={onAddToPlaylist ? version => onAddToPlaylist(song, version) : undefined}
         onDownload={onDownload ? version => onDownload(song, version) : undefined}
       />
@@ -499,12 +512,15 @@ function versionKindLabel(kind: SongVersionKind): string {
 /** The versions of one song, and the place the user picks from. */
 function SongVersionsPage({
   song,
+  siblings,
   onBack,
   onPlayVersion,
   onAddToPlaylist,
   onDownload
 }: {
   readonly song: CatalogSong
+  /** The list this song was opened from; becomes the queue. */
+  readonly siblings: CatalogSong[]
   readonly onBack: () => void
   readonly onPlayVersion: (song: CatalogSong, version: SongVersion, siblings: CatalogSong[]) => void
   readonly onAddToPlaylist?: (song: CatalogSong, version: SongVersion) => void
@@ -561,7 +577,7 @@ function SongVersionsPage({
           </button>
         </div>
       ) : group && group.versions.length > 0 ? (
-        <VersionSection song={song} group={group} onPlayVersion={onPlayVersion} onAddToPlaylist={onAddToPlaylist} onDownload={onDownload} />
+        <VersionSection song={song} group={group} siblings={siblings} onPlayVersion={onPlayVersion} onAddToPlaylist={onAddToPlaylist} onDownload={onDownload} />
       ) : (
         <p className="song-list-status">
           <SearchX size={16} />
