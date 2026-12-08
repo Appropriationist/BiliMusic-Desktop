@@ -21,6 +21,16 @@ const FRAGMENT_RATIO: f64 = 0.55;
 /// Anything longer than this is a compilation, not a single track.
 const COMPILATION_SECONDS: u64 = 3600;
 
+/// A candidate this many times longer than the song is a different thing.
+///
+/// The absolute ceiling above only catches hour-long uploads. A 41-minute
+/// "合集" against a 4-minute song slipped through it and was scored as a mere
+/// duration drift (-20), so it outranked the real upload on play count alone.
+/// Three times the song is not the same recording by any reading — it is a
+/// medley, a full album, a loop, or a compilation — and it should be scored as
+/// one whatever its absolute length.
+const COMPILATION_RATIO: f64 = 3.0;
+
 /// A duration within one and a half percent is the same recording.
 const EXACT_TOLERANCE: f64 = 0.015;
 
@@ -187,9 +197,23 @@ pub fn score_candidate(candidate: &ScoreCandidate, target: &ScoreTarget) -> Scor
         if ratio < FRAGMENT_RATIO {
             score -= 40.0;
             why.push("片段".to_owned());
-        } else if candidate.duration_seconds > COMPILATION_SECONDS {
-            score -= 30.0;
-            why.push("合集".to_owned());
+        } else if candidate.duration_seconds > COMPILATION_SECONDS || ratio >= COMPILATION_RATIO {
+            /*
+              A compilation, however long it happens to be.
+
+              The absolute rule above covers hour-long uploads; the ratio covers a
+              41-minute medley against a 4-minute song, which used to fall through
+              to the generic "时长偏离" deduction of 20 and then beat the real upload
+              on play count and partition points.
+
+              -60 rather than -30 because the difference is categorical: this is not
+              the song with different edges, it is a different body of audio. Even
+              with the partition reward and a million plays this cannot reach the
+              pass threshold, which is the intent — a compilation should be visible
+              in the list but never adopted automatically.
+            */
+            score -= 60.0;
+            why.push(if candidate.duration_seconds > COMPILATION_SECONDS { "合集".to_owned() } else { "合集(超长)".to_owned() });
         } else if let Some(factor) = speed_factor(ratio) {
             score -= 45.0;
             why.push(format!("变速{factor}x"));
@@ -405,10 +429,24 @@ mod tests {
             &candidate("杨千嬅 经典合集", "某人", 7200, 1_000, TID_MUSIC),
             &target(),
         );
-        // compilation -30, music partition +20
-        assert_eq!(verdict.score, -10.0);
+        // compilation -60, music partition +20. The deduction was -30 before a
+        // 41-minute "合集" against a 4-minute song was found outranking the real
+        // upload: -30 plus the partition reward still cleared the pass threshold.
+        assert_eq!(verdict.score, -40.0);
         assert!(verdict.why.contains(&"合集".to_owned()));
         assert!(!verdict.why.contains(&"片段".to_owned()));
+    }
+
+    #[test]
+    fn a_medley_is_treated_as_a_compilation_whatever_its_length() {
+        // 41 minutes against a 4-minute song: below the absolute hour ceiling, but
+        // ten times the song. It used to be scored as ordinary duration drift.
+        let verdict = score_candidate(
+            &candidate("街角的晚风 循环串烧", "某人", 2460, 1_000, TID_MUSIC),
+            &target(),
+        );
+        assert!(verdict.why.contains(&"合集(超长)".to_owned()), "expected the ratio rule to fire: {:?}", verdict.why);
+        assert!(!verdict.passed);
     }
 
     #[test]
