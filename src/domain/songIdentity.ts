@@ -198,7 +198,21 @@ function artistNearSong(text: string): string {
 function metadataArtist(track: SongQueryInput) {
   const artist = track.artist?.trim() || ''
   const uploader = track.source?.uploaderName?.trim()
-  return artist && !/^(?:未知|歌手未知|未知歌手|unknown(?: artist)?)$/i.test(artist) && (!uploader || songTextIdentity(artist) !== songTextIdentity(uploader)) ? artist : ''
+  if (!artist) return ''
+  // A placeholder, not a name.
+  if (/^(?:未知|歌手未知|未知歌手|unknown(?: artist)?)$/i.test(artist)) return ''
+  // Same as the uploader: it is the channel, not the performer.
+  if (uploader && songTextIdentity(artist) === songTextIdentity(uploader)) return ''
+  /*
+    A purely numeric or single-character "artist" is a track number, a tag index or
+    a parsing leftover — never a performer. Searching with it is worse than not
+    searching with an artist at all: "可惜我是水瓶座 01" matches nothing, while the
+    title alone finds the song. Dropping it here means the title-only query is used,
+    which is the fallback order the caller wants anyway.
+  */
+  if (/^[\d\s.·\-_#]+$/.test(artist)) return ''
+  if ([...artist].length < 2 && !/[\p{Script=Latin}]/u.test(artist)) return ''
+  return artist
 }
 
 export function songQueries(track: SongQueryInput): SongQuery[] {

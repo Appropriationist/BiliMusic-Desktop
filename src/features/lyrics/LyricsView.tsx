@@ -47,9 +47,11 @@ import {TouchOptions} from '../../shared/TouchOptions'
 import {ActionMenu} from '../../shared/ActionMenu'
 import {chooseTrackPlaylist} from '../library/trackActionStore'
 import {logicalPlaybackIdentity, playbackClock, playbackRates, reloadCurrentAudioSource, usePlayerStore} from '../player/playerStore'
-import {commandErrorMessage, getDanmaku, getStoredLyrics, enrichStoredLyricLines, setStoredLyricsBias} from '../../services/desktopApi'
+import {commandErrorMessage, getDanmaku, getStoredLyrics, enrichStoredLyricLines, saveStoredLyrics, searchLyrics, setStoredLyricsBias} from '../../services/desktopApi'
 import {LyricBiasConflict, lyricsWereCleared, type LyricLine, type StoredLyrics} from '../../domain/lyrics'
 import {hasTimedLyrics, lyricSupplementModes, nextLyricSupplement, type LyricSupplement} from '../../domain/lrc'
+import {candidateLines} from '../../domain/lrc'
+import {chooseAutomaticLyrics} from '../../domain/automaticLyrics'
 import {Artwork} from '../../shared/Artwork'
 import {MobilePartsPage} from '../library/MobilePartsPage'
 import {CommentsPanel} from '../comments/CommentsPanel'
@@ -394,6 +396,35 @@ export function LyricsView({open = true, duplicatePreview, chapters, fullscreenR
           setStored(existing)
           setLines(storedLyricLines(existing))
           return
+        }
+        /*
+          No lyrics stored: look them up without being asked.
+
+          The page's whole purpose is showing lyrics, so an empty panel with a
+          "匹配或导入歌词" button makes the user do the search the page was about to
+          do anyway. The lookup is the same one the button would run, and the same
+          rule decides whether the answer is trustworthy — an exact title, a matching
+          artist, a close duration. Anything less certain is left as the button, so a
+          wrong lyric is never applied silently.
+
+          `chooseAutomaticLyrics` is what batch matching uses; sharing it means the
+          automatic path and the manual one cannot disagree about what "the right
+          lyrics" means.
+        */
+        const found = await searchLyrics(current.title, current.artist, false, current.source)
+        if (cancelled || request !== lyricRequest.current) return
+        const chosen = chooseAutomaticLyrics(current, found.candidates)
+        if (!chosen) return
+        const linesToSave = candidateLines(chosen)
+        if (!linesToSave.length) return
+        await saveStoredLyrics(current.id, chosen, linesToSave, true)
+        if (cancelled || request !== lyricRequest.current) return
+        const applied = await getStoredLyrics(current.id)
+        if (cancelled || request !== lyricRequest.current) return
+        if (applied) {
+          setStored(applied)
+          setLines(storedLyricLines(applied))
+          window.dispatchEvent(new CustomEvent('bilimusic-lyrics-updated', {detail: applied}))
         }
       } catch (cause) {
         if (!cancelled && request === lyricRequest.current) setError(commandErrorMessage(cause))
