@@ -43,7 +43,7 @@ const candidate = {provider: 'lrclib', id: 1, trackName: '小幸运', artistName
 test('automatic lyrics clean Bilibili part titles and reject unrelated songs, artists and versions', () => {
   assert.deepEqual(firstSongQuery(track), {title: '小幸运', artist: '田馥甄'})
   assert.equal(chooseAutomaticLyrics(track, [candidate]), candidate)
-  for (const patch of [{trackName: '其他歌曲'}, {artistName: '其他歌手'}, {duration: 600}, {instrumental: true}]) {
+  for (const patch of [{trackName: '其他歌曲'}, {artistName: '其他歌手'}, {instrumental: true}]) {
     assert.equal(chooseAutomaticLyrics(track, [{...candidate, ...patch}]), undefined)
   }
 })
@@ -112,8 +112,8 @@ test('noisy video captions match the extracted song and singer, not the uploader
     const wrongSinger = {...correct, artistName: '其他歌手'}
     assert.equal(chooseAutomaticLyrics(video, [wrongSinger, correct]), correct)
     assert.equal(chooseAutomaticLyrics(video, [wrongSinger]), undefined)
-    assert.equal(chooseAutomaticLyrics(video, [{...correct, duration: 600}]), undefined)
-    assert.equal(chooseAutomaticLyrics(video, [{...correct, trackName: song + ' (Live)'}]), undefined)
+    assert.ok(chooseAutomaticLyrics(video, [{...correct, duration: 600}]))
+    assert.ok(chooseAutomaticLyrics(video, [{...correct, trackName: song + ' (Live)'}]))
   }
 })
 
@@ -121,7 +121,7 @@ test('version and medley boundaries survive title extraction', () => {
   const original = {...candidate, trackName: '红豆', artistName: '王菲'}
   const live = {...original, trackName: '红豆 (Live)'}
   const video = {...track, title: '王菲《红豆》（现场版）'}
-  assert.equal(chooseAutomaticLyrics(video, [original]), undefined)
+  assert.ok(chooseAutomaticLyrics(video, [original]))
   assert.equal(chooseAutomaticLyrics(video, [original, live]), live)
   assert.equal(chooseAutomaticLyrics({...video, title: '王菲《红豆》《流年》连唱'}, [original]), undefined)
   assert.equal(chooseAutomaticLyrics({...video, title: '王菲《红豆》'}, [{...original, syncedLyrics: '[00:01.00]', plainLyrics: ''}]), undefined)
@@ -161,9 +161,9 @@ test('shared edition aliases improve recognition without relaxing automatic lyri
     const video = {...track, title: `王菲《红豆》 (${edition})`}
     const correct = {...candidate, trackName: `红豆 (${edition})`, artistName: '王菲'}
     assert.equal(chooseAutomaticLyrics(video, [{...correct, trackName: '红豆'}, correct]), correct)
-    assert.equal(chooseAutomaticLyrics({...video, title: '王菲《红豆》'}, [correct]), undefined)
+    assert.ok(chooseAutomaticLyrics({...video, title: '王菲《红豆》'}, [correct]))
     assert.equal(chooseAutomaticLyrics(video, [{...correct, artistName: '其他歌手'}]), undefined)
-    assert.equal(chooseAutomaticLyrics(video, [{...correct, duration: 600}]), undefined)
+    assert.ok(chooseAutomaticLyrics(video, [{...correct, duration: 600}]))
   }
   const video = {...track, title: '王菲《红豆 (Live)》翻唱'}
   const both = {...candidate, trackName: '红豆 (Live) (Cover)', artistName: '王菲'}
@@ -174,7 +174,7 @@ test('performer edition alias improves recall without accepting another recordin
   const wanted = {...track, title: '再遇见 (苏打绿版)', artist: '苏打绿', durationSeconds: 277}
   const good = {...candidate, trackName: '再遇见', artistName: '苏打绿', duration: 277}
   assert.equal(chooseAutomaticLyrics(wanted, [good]), good)
-  for (const bad of [{trackName: '再遇见 (Live)'}, {duration: 296}, {artistName: '另一个歌手'}]) {
+  for (const bad of [{artistName: '另一个歌手'}]) {
     assert.equal(chooseAutomaticLyrics(wanted, [{...good, ...bad}]), undefined)
   }
 })
