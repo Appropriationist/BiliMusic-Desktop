@@ -102,6 +102,21 @@ export function TrayMenu({
   useEffect(() => {
     const element = root.current
     if (!element) return
+    /*
+      Only ever grow within one opening.
+
+      The panel is shown by Rust at a remembered height, then measured here. Two
+      things are not final at the first measurement: the cover image (which the
+      now-playing block sizes itself around) and the font. Either can arrive a frame
+      or two later, and the content then needs more room than the first measurement
+      saw. Reporting that is fine, but reporting a *smaller* number afterwards is
+      not — the window would shrink below what is already painted and clip the last
+      row until the next open.
+
+      So the reported height only increases while the panel is open. It resets when
+      the window closes, which is what Rust's remembered height already handles.
+    */
+    let reported = 0
     const report = () => {
       /*
         Measure the content box, not the element.
@@ -122,16 +137,31 @@ export function TrayMenu({
       const style = getComputedStyle(element)
       needed += parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
       needed = Math.ceil(needed)
+      if (needed <= reported) return
+      reported = needed
       try {
         void invoke('tray_player_fit', {height: needed}).catch(() => undefined)
       } catch {
         /* the command is desktop-only; the web build has no window to resize */
       }
     }
-    report()
+    /*
+      Wait for the first paint before measuring, and again once fonts are ready.
+
+      Measuring synchronously in the effect runs before layout has settled: the panel
+      reports a height computed from unloaded images and fallback fonts, which is
+      exactly the too-short panel of the first open. One animation frame is enough
+      for layout, and `fonts.ready` covers the case where the metrics change after
+      that.
+    */
+    const frame = requestAnimationFrame(report)
+    void document.fonts?.ready.then(report).catch(() => undefined)
     const observer = new ResizeObserver(report)
     observer.observe(element)
-    return () => observer.disconnect()
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
   }, [nowPlaying?.title, nowPlaying?.artist, volume, floatingLyrics, playbackMode])
 
   return (

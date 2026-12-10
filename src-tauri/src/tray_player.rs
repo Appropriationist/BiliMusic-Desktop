@@ -14,8 +14,16 @@ pub const LABEL: &str = "tray-player";
 /// below, so the two things the old separate panels each showed are visible at
 /// once. The height is measured against that layout rather than guessed: a shorter
 /// box clipped the last row, a taller one left a block of empty space.
+/// The panel's starting size, used until the page reports its real content height.
+///
+/// This is a fallback, not a layout constant: the menu measures itself and calls
+/// `tray_player_fit`, and the measured value is remembered for the next open. The
+/// number matters only for the first open of a session, where no measurement exists
+/// yet — so it is set to what the menu actually needs (now-playing block, volume,
+/// three rows, separator, two footer rows) rather than a round number. 430 was too
+/// short and left the last rows clipped until the measurement landed.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-const PANEL_SIZE_MENU: (f64, f64) = (320., 430.);
+const PANEL_SIZE_MENU: (f64, f64) = (320., 500.);
 
 /// Which face of the tray the user asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
