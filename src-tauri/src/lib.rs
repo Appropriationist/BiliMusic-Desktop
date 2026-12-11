@@ -195,10 +195,9 @@ pub fn run() {
             desktop_media::desktop_media_update,
             #[cfg(desktop)]
             tray_player::tray_player_snapshot,
-            tray_player::tray_player_mode,
             #[cfg(desktop)]
             tray_player::tray_player_action,
-            tray_player::tray_player_fit,
+            tray_player::tray_panel_height,
             #[cfg(desktop)]
             mini_player::desktop_mini_state,
             #[cfg(desktop)]

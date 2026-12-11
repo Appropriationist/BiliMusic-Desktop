@@ -1,5 +1,5 @@
-import type React from 'react'
-import {useEffect, useRef} from 'react'
+﻿import type React from 'react'
+import type {RefObject} from 'react'
 import {invoke} from '@tauri-apps/api/core'
 /**
  * The tray panel: what is playing, then what can be done.
@@ -53,6 +53,7 @@ type NowPlaying = {
 }
 
 export function TrayMenu({
+  root,
   nowPlaying,
   onSeek,
   onTransport,
@@ -66,6 +67,7 @@ export function TrayMenu({
   send
 }: {
   /** `null` while nothing is loaded; the block is then omitted, not shown empty. */
+  readonly root: RefObject<HTMLElement | null>
   readonly nowPlaying: NowPlaying | null
   readonly onSeek: (seconds: number) => void
   readonly onTransport: (action: 'previous' | 'toggle' | 'next') => void
@@ -85,86 +87,8 @@ export function TrayMenu({
     one: '单曲循环',
     shuffle: '随机播放'
   }
-  const root = useRef<HTMLElement>(null)
-
-  /*
-    Tell the window how tall the content is.
-
-    The panel used to have one fixed height, which is only right for one of its two
-    states: with nothing playing the now-playing block is gone, so a height sized
-    for it leaves empty space under the last row. Measuring and reporting makes the
-    window end where the content ends.
-
-    `scrollHeight` rather than `offsetHeight`: the element is inside a scrolling
-    container, so its own height is capped by the window while its scroll height is
-    what it actually needs.
-  */
-  useEffect(() => {
-    const element = root.current
-    if (!element) return
-    /*
-      Report every measurement that differs, in both directions.
-
-      A previous version only ever raised the reported number ("never shrink within
-      one opening"), which is wrong here: the tray window is hidden and re-shown, not
-      unmounted, so the component lives for the whole session and that floor became
-      permanent. Once the panel had been sized at a tall moment — the first open,
-      before the window had settled — every later opening kept that height even
-      though the content was now measured smaller. That is why the same menu opened
-      at two different heights on consecutive right-clicks.
-
-      Comparing against the last *sent* value instead means the window follows the
-      content, whichever way it moves, while still not spamming the backend with
-      identical values on every observer callback.
-    */
-    let sent = -1
-    const report = () => {
-      /*
-        Measure the content box, not the element.
-
-        The panel is `height: auto` inside a window that is still its old size for
-        the first frame, so `getBoundingClientRect().height` reports the window, not
-        the content — the window would then "fit" itself at its current height and
-        never shrink, leaving the transparent area below the last row showing the
-        desktop. Summing the children's own heights measures what the content
-        actually needs regardless of the window.
-      */
-      let needed = 0
-      for (const child of element.children) {
-        const style = getComputedStyle(child as Element)
-        const margin = parseFloat(style.marginTop) + parseFloat(style.marginBottom)
-        needed += (child as HTMLElement).getBoundingClientRect().height + (Number.isFinite(margin) ? margin : 0)
-      }
-      const style = getComputedStyle(element)
-      needed += parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
-      needed = Math.ceil(needed)
-      if (needed === sent) return
-      sent = needed
-      try {
-        void invoke('tray_player_fit', {height: needed}).catch(() => undefined)
-      } catch {
-        /* the command is desktop-only; the web build has no window to resize */
-      }
-    }
-    /*
-      Wait for the first paint before measuring, and again once fonts are ready.
-
-      Measuring synchronously in the effect runs before layout has settled: the panel
-      reports a height computed from unloaded images and fallback fonts, which is
-      exactly the too-short panel of the first open. One animation frame is enough
-      for layout, and `fonts.ready` covers the case where the metrics change after
-      that.
-    */
-    const frame = requestAnimationFrame(report)
-    void document.fonts?.ready.then(report).catch(() => undefined)
-    const observer = new ResizeObserver(report)
-    observer.observe(element)
-    return () => {
-      cancelAnimationFrame(frame)
-      observer.disconnect()
-    }
-  }, [nowPlaying?.title, nowPlaying?.artist, volume, floatingLyrics, playbackMode])
-
+  // The measuring ref lives in TrayPlayer: one owner for the height, so the menu
+  // does not have to report for itself and the panel.
   return (
     <section className="tray-menu" aria-label="托盘菜单" ref={root}>
       {nowPlaying && (
