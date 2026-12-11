@@ -103,20 +103,21 @@ export function TrayMenu({
     const element = root.current
     if (!element) return
     /*
-      Only ever grow within one opening.
+      Report every measurement that differs, in both directions.
 
-      The panel is shown by Rust at a remembered height, then measured here. Two
-      things are not final at the first measurement: the cover image (which the
-      now-playing block sizes itself around) and the font. Either can arrive a frame
-      or two later, and the content then needs more room than the first measurement
-      saw. Reporting that is fine, but reporting a *smaller* number afterwards is
-      not — the window would shrink below what is already painted and clip the last
-      row until the next open.
+      A previous version only ever raised the reported number ("never shrink within
+      one opening"), which is wrong here: the tray window is hidden and re-shown, not
+      unmounted, so the component lives for the whole session and that floor became
+      permanent. Once the panel had been sized at a tall moment — the first open,
+      before the window had settled — every later opening kept that height even
+      though the content was now measured smaller. That is why the same menu opened
+      at two different heights on consecutive right-clicks.
 
-      So the reported height only increases while the panel is open. It resets when
-      the window closes, which is what Rust's remembered height already handles.
+      Comparing against the last *sent* value instead means the window follows the
+      content, whichever way it moves, while still not spamming the backend with
+      identical values on every observer callback.
     */
-    let reported = 0
+    let sent = -1
     const report = () => {
       /*
         Measure the content box, not the element.
@@ -137,24 +138,8 @@ export function TrayMenu({
       const style = getComputedStyle(element)
       needed += parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
       needed = Math.ceil(needed)
-      /*
-        Diagnostic: log what was measured and in what units.
-
-        The panel renders at two different sizes on consecutive opens, and the two
-        candidate explanations — a different scale factor, or a different measured
-        height — cannot be told apart from a screenshot. `devicePixelRatio` and the
-        per-child heights make the difference visible in the console instead of
-        guessed at.
-      */
-      console.info('[tray-fit]', {
-        needed,
-        reported,
-        dpr: window.devicePixelRatio,
-        innerHeight: window.innerHeight,
-        children: [...element.children].map(child => Math.round((child as HTMLElement).getBoundingClientRect().height))
-      })
-      if (needed <= reported) return
-      reported = needed
+      if (needed === sent) return
+      sent = needed
       try {
         void invoke('tray_player_fit', {height: needed}).catch(() => undefined)
       } catch {
