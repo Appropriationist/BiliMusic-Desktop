@@ -138,6 +138,10 @@ struct TrayPlayer {
      * per face, is what merging the two panels should have carried over.
      */
     fit_height: Mutex<FitHeights>,
+    /// The tray icon's screen rectangle when the panel was last opened, so a resize
+    /// can re-anchor the panel to the icon instead of to its old top-left corner.
+    /// Stored as (x, y, w, h, work_left, work_top, work_right, work_bottom, scale).
+    anchor: Mutex<Option<(f64, f64, f64, f64, f64, f64, f64, f64, f64)>>,
 }
 
 impl TrayPlayer {
@@ -181,6 +185,7 @@ pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
         previous,
         next,
         fit_height: Mutex::new(FitHeights::default()),
+        anchor: Mutex::new(None),
     });
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     app.manage(TrayModeState(Mutex::new(TrayMode::default())));
@@ -605,10 +610,45 @@ pub async fn tray_player_fit(app: AppHandle, height: f64) -> Result<(), String> 
     let Some(panel) = app.get_webview_window(LABEL) else {
         return Ok(());
     };
+    /*
+      Re-anchor after resizing.
+
+      `set_size` keeps the top-left corner fixed, so shrinking the window leaves the
+      panel floating with empty space below it — the menu's bottom edge no longer
+      sits against the tray icon. The panel is anchored bottom-up (`above` the icon
+      when there is room, else below it), so the position has to be recomputed against
+      the new height, not the old one.
+
+      The anchor is the icon rectangle captured when the panel was opened; without it
+      this function would have to guess where the tray is, and the panel would jump to
+      a corner.
+    */
     let (width, _) = TrayMode::Menu.size();
+    /*
+      Size first, then position.
+
+      `set_size` keeps the top-left corner and moves the bottom edge. Positioning
+      before it would compute the right coordinates and then have the resize undo
+      them — which is the gap that has been showing under the panel all along: the
+      menu was sized correctly and left floating at its old anchor.
+    */
     panel
         .set_size(LogicalSize::new(width, height))
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    let anchor = app
+        .try_state::<TrayPlayer>()
+        .and_then(|state| state.anchor.lock().ok().and_then(|value| *value));
+    if let Some((icon_x, icon_y, icon_w, icon_h, work_left, work_top, work_right, work_bottom, scale)) = anchor {
+        let width = TrayMode::Menu.size().0 * scale;
+        let height = height * scale;
+        let gap = 7. * scale;
+        let x = (icon_x + (icon_w - width) / 2.).clamp(work_left, (work_right - width).max(work_left));
+        let above = icon_y - height - gap;
+        let below = icon_y + icon_h + gap;
+        let y = if above >= work_top { above } else { below }.clamp(work_top, (work_bottom - height).max(work_top));
+        let _ = panel.set_position(tauri::PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    }
+    Ok(())
 }
 
 #[cfg(any(target_os = "macos", target_os = "windows"))]
@@ -663,6 +703,17 @@ fn toggle_panel(
     let x = (icon.x + (icon_size.width - width) / 2.).clamp(left, (right - width).max(left));
     let y = if above >= top { above } else { below }.clamp(top, (bottom - height).max(top));
     panel.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32))?;
+    /*
+      Remember where the icon is, so `tray_player_fit` can re-anchor the panel after
+      it resizes. `set_size` keeps the top-left corner and moves the bottom edge, and
+      the panel is anchored by its bottom edge — without this the menu shrinks away
+      from the tray icon and leaves the gap under it.
+    */
+    if let Some(state) = app.try_state::<TrayPlayer>() {
+        if let Ok(mut anchor) = state.anchor.lock() {
+            *anchor = Some((icon.x, icon.y, icon_size.width, icon_size.height, left, top, right, bottom, scale));
+        }
+    }
     panel.set_size(LogicalSize::new(logical_width, logical_height))?;
     set_mode(app, mode);
     panel.show()?;
