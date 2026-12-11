@@ -137,6 +137,22 @@ export function TrayMenu({
       const style = getComputedStyle(element)
       needed += parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
       needed = Math.ceil(needed)
+      /*
+        Diagnostic: log what was measured and in what units.
+
+        The panel renders at two different sizes on consecutive opens, and the two
+        candidate explanations — a different scale factor, or a different measured
+        height — cannot be told apart from a screenshot. `devicePixelRatio` and the
+        per-child heights make the difference visible in the console instead of
+        guessed at.
+      */
+      console.info('[tray-fit]', {
+        needed,
+        reported,
+        dpr: window.devicePixelRatio,
+        innerHeight: window.innerHeight,
+        children: [...element.children].map(child => Math.round((child as HTMLElement).getBoundingClientRect().height))
+      })
       if (needed <= reported) return
       reported = needed
       try {

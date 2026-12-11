@@ -81,6 +81,34 @@ pub struct Snapshot {
     pub playback_mode: String,
 }
 
+/// The measured content height of each tray face, in logical pixels.
+///
+/// Separate slots rather than one: the card and the menu are different content in the
+/// same window, so a single remembered number is always wrong for the face that was
+/// not measured last. `None` means "not measured yet in this session" and the declared
+/// size is used.
+#[derive(Default)]
+struct FitHeights {
+    card: Option<f64>,
+    menu: Option<f64>,
+}
+
+impl FitHeights {
+    fn get(&self, mode: TrayMode) -> Option<f64> {
+        match mode {
+            TrayMode::Card => self.card,
+            TrayMode::Menu => self.menu,
+        }
+    }
+
+    fn set(&mut self, mode: TrayMode, height: f64) {
+        match mode {
+            TrayMode::Card => self.card = Some(height),
+            TrayMode::Menu => self.menu = Some(height),
+        }
+    }
+}
+
 struct TrayPlayer {
     snapshot: Mutex<Snapshot>,
     track: MenuItem<tauri::Wry>,
@@ -88,15 +116,21 @@ struct TrayPlayer {
     previous: MenuItem<tauri::Wry>,
     next: MenuItem<tauri::Wry>,
     /**
-     * The content height the panel last measured, in logical pixels.
+     * The content height each face last measured, in logical pixels.
      *
-     * The window is created at a starting size and shown before the page has had a
-     * chance to measure itself, so the first open was always the wrong height and
-     * only the second looked right — the resize landed while the panel was hidden.
-     * Remembering the measurement lets the next open position and size the window
-     * correctly before showing it.
+     * The window is created at a starting size and shown before the page has measured
+     * itself, so the first open was always the wrong height — the resize landed while
+     * the panel was hidden. Remembering the measurement lets the next open position
+     * and size the window correctly before showing it.
+     *
+     * Keyed by mode, because the two faces are different content rendered into the
+     * same window: a now-playing card, and a full menu below it. One shared number was
+     * always wrong for whichever face had not been measured last — opening the card
+     * then the menu sized the menu to the card's height and clipped it, and opening the
+     * menu first left the card with a band of empty space under it. Two numbers, one
+     * per face, is what merging the two panels should have carried over.
      */
-    fit_height: Mutex<Option<f64>>,
+    fit_height: Mutex<FitHeights>,
 }
 
 impl TrayPlayer {
@@ -139,7 +173,7 @@ pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
         toggle,
         previous,
         next,
-        fit_height: Mutex::new(None),
+        fit_height: Mutex::new(FitHeights::default()),
     });
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     app.manage(TrayModeState(Mutex::new(TrayMode::default())));
@@ -553,11 +587,12 @@ pub async fn tray_player_fit(app: AppHandle, height: f64) -> Result<(), String> 
     if !height.is_finite() || !(80.0..=900.0).contains(&height) {
         return Ok(());
     }
-    // Remember it, so the next open can size the window before showing it rather
-    // than showing at the default and shrinking afterwards.
+    // Remember it against the mode that is showing, so the next open of *this* face
+    // can size the window before showing it. The other face keeps its own number.
+    let mode = current_mode(&app);
     if let Some(state) = app.try_state::<TrayPlayer>() {
         if let Ok(mut remembered) = state.fit_height.lock() {
-            *remembered = Some(height);
+            remembered.set(mode, height);
         }
     }
     let Some(panel) = app.get_webview_window(LABEL) else {
@@ -612,7 +647,7 @@ fn toggle_panel(
     */
     let logical_height = app
         .try_state::<TrayPlayer>()
-        .and_then(|state| state.fit_height.lock().ok().and_then(|height| *height))
+        .and_then(|state| state.fit_height.lock().ok().and_then(|heights| heights.get(mode)))
         .unwrap_or(declared_height);
     let width = logical_width * scale;
     let height = logical_height * scale;
