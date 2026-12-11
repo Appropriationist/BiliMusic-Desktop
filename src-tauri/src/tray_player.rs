@@ -39,11 +39,18 @@ pub enum TrayMode {
 impl TrayMode {
     #[cfg(any(target_os = "macos", target_os = "windows"))]
     fn size(self) -> (f64, f64) {
+        /*
+          Starting sizes for the two faces, used only until each face has measured
+          itself once in this session.
+
+          They differ because the content differs: the card is a now-playing block
+          with a transport row, the menu adds volume and five more rows. Sharing one
+          number was the root of the "two different heights" report — whichever face
+          opened first set the size the other one inherited.
+        */
         match self {
-            // Both modes are the same surface now. `Card` is kept as a name because
-            // the frontend still asks which mode is open, and a mode that no longer
-            // changes the size is better than removing a contract mid-flight.
-            Self::Card | Self::Menu => PANEL_SIZE_MENU,
+            Self::Card => (320., 400.),
+            Self::Menu => PANEL_SIZE_MENU,
         }
     }
 }

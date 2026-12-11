@@ -1,7 +1,21 @@
 html:root[data-aux-window="tray"],
 :root[data-aux-window="tray"] body,
 :root[data-aux-window="tray"] #root {
-  height: 100%;
+  /*
+    Content-driven, not window-driven.
+
+    This used to be `height: 100%`, which made the card fill whatever size the window
+    happened to be. The menu in the same window is content-sized, so the two faces
+    disagreed about what "the height" meant: the card always filled the current
+    window, and the measured height of the menu was then reported back and became the
+    window size for the *card* next time. Switching faces therefore changed the
+    baseline, which is why the same panel opened at two different sizes.
+
+    `height: auto` plus the explicit `!important` rules in `tray-menu.css` makes both
+    faces content-sized, so one measurement describes both and the window can follow
+    the content rather than the other way round.
+  */
+  height: auto;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -9,7 +23,9 @@ html:root[data-aux-window="tray"],
 }
 
 .tray-player {
-  height: 100%;
+  /* Matches the document above: the card takes the height its rows need, and the
+     window is then sized to that. */
+  height: auto;
   display: grid;
   /* Artwork row takes what is left; the rest are fixed so the transport never
      shifts when the title wraps to its single ellipsised line. */

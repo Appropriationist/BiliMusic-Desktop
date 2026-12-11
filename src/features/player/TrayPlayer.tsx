@@ -1,7 +1,7 @@
-import {invoke} from '@tauri-apps/api/core'
+﻿import {invoke} from '@tauri-apps/api/core'
 import {listen} from '@tauri-apps/api/event'
 import {ArrowUpRight, Pause, Play, Power, SkipBack, SkipForward} from '../../shared/icons'
-import {useEffect, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {Artwork} from '../../shared/Artwork'
 import {formatDuration} from '../../shared/time'
 import {TrayMenu} from './TrayMenu'
@@ -152,8 +152,52 @@ export function TrayPlayer() {
       />
     )
   }
+  /*
+    The card measures itself too.
+
+    Only the menu ever reported a height. The card was shown at whatever size the
+    menu had left behind, and because it was `height: 100%` it silently filled that
+    wrong size — no error, just a panel that opened at a different height depending
+    on which face had been used last.
+
+    Same contract as `TrayMenu`: sum the rows, add the padding, report when the number
+    changes. Both faces are now content-sized, so one rule applies to both.
+  */
+  useEffect(() => {
+    // Reached only in card mode: the menu returned above.
+    const element = cardRoot.current
+    if (!element) return
+    let sent = -1
+    const report = () => {
+      let needed = 0
+      for (const child of element.children) {
+        const style = getComputedStyle(child as Element)
+        const margin = parseFloat(style.marginTop) + parseFloat(style.marginBottom)
+        needed += (child as HTMLElement).getBoundingClientRect().height + (Number.isFinite(margin) ? margin : 0)
+      }
+      const style = getComputedStyle(element)
+      needed += parseFloat(style.paddingTop) + parseFloat(style.paddingBottom)
+      needed = Math.ceil(needed)
+      if (needed === sent) return
+      sent = needed
+      try {
+        void invoke('tray_player_fit', {height: needed}).catch(() => undefined)
+      } catch {
+        /* desktop-only */
+      }
+    }
+    const frame = requestAnimationFrame(report)
+    void document.fonts?.ready.then(report).catch(() => undefined)
+    const observer = new ResizeObserver(report)
+    observer.observe(element)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [mode, snapshot?.title, snapshot?.artist, snapshot?.coverUrl])
+  const cardRoot = useRef<HTMLElement>(null)
   return (
-    <section className="tray-player" aria-label="状态栏播放器">
+    <section className="tray-player" aria-label="状态栏播放器" ref={cardRoot}>
       {/*
         The artwork and title open the app. Clicking what is playing to jump to it
         is the expectation a player sets everywhere else, and the panel has no
