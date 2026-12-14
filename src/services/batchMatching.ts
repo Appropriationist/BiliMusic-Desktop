@@ -1,4 +1,4 @@
-import {invoke} from '@tauri-apps/api/core'
+﻿import {invoke} from '@tauri-apps/api/core'
 import type {Track} from '../domain/track'
 import type {CatalogCandidate, MetadataPatch} from '../domain/library'
 import type {LyricCandidate} from '../domain/lyrics'
@@ -68,10 +68,35 @@ export async function matchTracksAutomatically(tracks: Track[], signal: AbortSig
     if (signal.aborted || epoch !== accountEpoch()) throw new DOMException('已停止匹配', 'AbortError')
   }
   progress({...state})
-  try {
-    for (const track of unique) {
-      check()
+  /*
+    Match several tracks at a time.
+
+    This used to be a plain `for` loop: one track at a time, each waiting for the
+    lyrics search to answer before the next one started. With ninety tracks that is
+    ninety round trips end to end, and most of the elapsed time was spent waiting
+    rather than working — the requests are independent and there is no reason for
+    them to queue.
+
+    Four at a time is a deliberate ceiling, not an arbitrary one:
+    * the lyrics providers are third-party endpoints with undocumented limits, and
+      this is the one place that would send them a burst;
+    * the commit step writes to SQLite under a single connection mutex, so more
+      workers would only trade network wait for lock wait;
+    * four keeps the progress counter moving fast enough that the dialog looks
+      alive on a list this size.
+
+    Order is preserved for `progress` by counting completions, and `onSaved` fires
+    as each track lands, so the list still fills in from the top.
+  */
+  const workers = Math.min(4, unique.length)
+  let cursor = 0
+  const runOne = async () => {
+    for (;;) {
+      const index = cursor++
+      if (index >= unique.length) return
+      const track = unique[index]
       try {
+        check()
         const result = await matchBatchTrack(track, check, allowNewTracks)
         switch (result.outcome) {
           case 'matched':
@@ -96,13 +121,22 @@ export async function matchTracksAutomatically(tracks: Track[], signal: AbortSig
             break
         }
       } catch {
-        check()
+        try {
+          check()
+        } catch {
+          // A stop request is not a per-track failure: drop out of the worker
+          // without counting it, or the totals would exceed the list length.
+          return
+        }
         state.failed++
       } finally {
         state.done++
         if (!signal.aborted && epoch === accountEpoch()) progress({...state})
       }
     }
+  }
+  try {
+    await Promise.all(Array.from({length: workers}, runOne))
     check()
     return state
   } finally {

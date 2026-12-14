@@ -56,7 +56,7 @@ export function readPluginDisplayIndex(input: unknown) {
     plugins.set(row.id, {
       publisher: row.author,
       display: {
-        official: organization.id === 'Vidless' && organization.official === true,
+        official: organization.id === 'bilimusic' && organization.official === true,
         author: author && {description: text(author.description, 500), url: pluginDisplayLink(author.url) ?? pluginDisplayLink(author.homepage)},
         maintainers: maintainers(row.maintainers ?? author?.maintainers),
         repository: pluginDisplayLink(row.repository),

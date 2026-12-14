@@ -119,7 +119,7 @@ function values<T>(key: string, fallback: T): T {
 }
 
 function settingKey(plugin: string) {
-  return `Vidless.plugin.settings:${plugin}`
+  return `bilimusic.plugin.settings:${plugin}`
 }
 
 function declaredCommand(session: PluginSession, input: unknown) {

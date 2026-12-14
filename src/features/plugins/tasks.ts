@@ -22,7 +22,7 @@ const MAX_TIMEOUT = 2 ** 31 - 1
 const START_INTERVAL = 1_000
 
 function taskKey(plugin: string) {
-  return `Vidless.plugin.tasks:${plugin}`
+  return `bilimusic.plugin.tasks:${plugin}`
 }
 
 function allowedCommands({manifest, grants}: Extension) {

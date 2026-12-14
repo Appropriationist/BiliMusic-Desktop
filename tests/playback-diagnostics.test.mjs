@@ -66,7 +66,7 @@ test('copied details exclude raw responses and signed URLs', () => {
     true
   )
   const details = playbackDiagnosticText(issue, {version: '0.4.2.4', environment, bvid: 'BV1JX73ztEEo', cid: 7, codecs: 'avc1.64001e'})
-  assert.match(details, /BiliMusic 0\.4\.2\.4 · 车机 \/ TV/)
+  assert.match(details, /Vidless 0\.4\.2\.4 · 车机 \/ TV/)
   assert.match(details, /系统 Android 9\n系统构建 PQ3B\.190801\.002\n系统 API 28/)
   assert.match(details, /应用架构 arm\nWebView Android WebView 113\.0\.5672\.136\nWebView 包 com\.android\.webview/)
   assert.match(details, /http:403/)
@@ -134,7 +134,7 @@ test('device report is independent of playback and includes the full app build',
     true
   )
   const report = formatDiagnosticEnvironment('0.4.2.3', environment)
-  assert.match(report, /BiliMusic 0\.4\.2\.3 · 车机 \/ TV/)
+  assert.match(report, /Vidless 0\.4\.2\.3 · 车机 \/ TV/)
   assert.match(report, /系统 API 35\n设备型号 Sample Tablet\n应用架构 aarch64/)
   assert.match(report, /WebView Android WebView 144\.0\.7559\.132（UA）\nWebView 包 com\.google\.android\.webview/)
   assert.doesNotMatch(report, /BV |CID |Cookie|token/)
