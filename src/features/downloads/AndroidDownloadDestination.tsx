@@ -34,7 +34,7 @@ export function AndroidDownloadDestinationField({disabled = false}: {readonly di
           {busy ? <LoaderCircle size={16} className="spin" /> : <FolderOpen size={16} />}选择文件夹
         </button>
       </div>
-      <p className="download-destination-hint">可在系统文件管理器中查看。选择“下载”中的子文件夹时，可先新建 BiliMusic 文件夹。</p>
+      <p className="download-destination-hint">可在系统文件管理器中查看。选择“下载”中的子文件夹时，可先新建 Vidless 文件夹。</p>
       <div className="download-destination-actions">
         {destination.data?.custom && destination.data.canReset && (
           <button type="button" className="collection-flat-button" disabled={disabled || busy} onClick={() => void change('reset')}>

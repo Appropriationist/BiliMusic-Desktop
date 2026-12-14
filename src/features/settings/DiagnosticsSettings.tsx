@@ -96,7 +96,7 @@ export function DiagnosticsViewer({onClose, large = false, operation, initialAre
   const Dialog = large ? LargeDialog : CollectionDialog
   return (
     <Dialog title="诊断记录" onClose={onClose} className="diagnostics-dialog">
-      <p className="diagnostics-environment">{environment ? [`BiliMusic ${currentDisplayVersion}`, environment.system, environment.webview].join(' · ') : '正在读取设备信息…'}</p>
+      <p className="diagnostics-environment">{environment ? [`Vidless ${currentDisplayVersion}`, environment.system, environment.webview].join(' · ') : '正在读取设备信息…'}</p>
       <DiagnosticFilters
         area={trace ? null : area}
         onSelect={filter => {

@@ -119,7 +119,7 @@ export function playbackDiagnosticText(
   const cid = issue.diagnostic ? issue.diagnostic.cid : context.cid
   const codecs = issue.diagnostic?.codec ?? context.codecs
   return [
-    `BiliMusic ${context.version}${environment.largeScreen ? ' · 车机 / TV' : ''}`,
+    `Vidless ${context.version}${environment.largeScreen ? ' · 车机 / TV' : ''}`,
     issue.occurredAt,
     issue.diagnostic?.operation && `诊断编号 ${issue.diagnostic.operation}`,
     issue.diagnostic?.engine && `播放器 ${issue.diagnostic.engine}`,

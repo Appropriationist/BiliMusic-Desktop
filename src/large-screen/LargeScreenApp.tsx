@@ -1,4 +1,4 @@
-﻿import {ConfirmRemovalDialog} from '../shared/ConfirmRemovalDialog'
+import {ConfirmRemovalDialog} from '../shared/ConfirmRemovalDialog'
 import {LocateCurrentButton} from '../shared/LocateCurrentButton'
 import {useLocateCurrentRow} from '../shared/useLocateCurrentRow'
 import {ThemeControlIcon} from '../shared/ThemeControlIcon'
@@ -252,9 +252,9 @@ export function LargeScreenApp() {
     <>
       <div onSubmitCapture={dismissLargeKeyboard} className={`large-shell${embeddedView ? '' : route.kind === 'player' ? ' player-open' : route.kind === 'home' ? ' home-open' : ''}`}>
         <nav className="large-nav" aria-label="主导航">
-          <button className="large-brand" aria-label="BiliMusic首页" onClick={() => navigate({kind: 'home'})}>
+          <button className="large-brand" aria-label="Vidless首页" onClick={() => navigate({kind: 'home'})}>
             <img src="/app-icon.png" alt="" />
-            <span>BiliMusic</span>
+            <span>Vidless</span>
           </button>
           <div className="large-nav-items">
             {(

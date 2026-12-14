@@ -146,7 +146,7 @@ export function FloatingLyricsSurface({
           }}
         >
           <Move size={14} />
-          <span>{frame?.title || 'BiliMusic'}</span>
+          <span>{frame?.title || 'Vidless'}</span>
         </span>
         <button
           aria-label="锁定悬浮歌词"

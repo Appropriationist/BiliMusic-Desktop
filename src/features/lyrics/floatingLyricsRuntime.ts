@@ -63,7 +63,7 @@ export function startFloatingLyrics() {
     const timeline = {...sourceTimeline, lines: displayLines}
     const frame: FloatingFrame = {
       id: current?.id || '',
-      title: current?.title || 'BiliMusic',
+      title: current?.title || 'Vidless',
       artist: current?.artist || '',
       position: playbackClock(),
       rate: state.rate,

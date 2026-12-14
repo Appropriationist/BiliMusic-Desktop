@@ -419,7 +419,7 @@ function StatisticsBody() {
               {enabled && data?.sync.lastSuccess
                 ? `上次同步 ${new Date(data.sync.lastSuccess).toLocaleString(undefined, {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}`
                 : enabled
-                  ? `${data?.sync.provider === 'webdav' ? '坚果云' : 'BiliMusic 云'} · 汇总所有设备，约每 15 分钟自动同步`
+                  ? `${data?.sync.provider === 'webdav' ? '坚果云' : '内置云（暂不可用）'} · 汇总所有设备，约每 15 分钟自动同步`
                   : data?.sync.paused
                     ? '恢复后自动补传本机记录并合并其他设备统计'
                     : '在云同步设置中连接服务，同账号各端使用同一服务和目录'}

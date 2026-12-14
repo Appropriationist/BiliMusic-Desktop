@@ -1,4 +1,4 @@
-﻿import {TextSizeSettings} from './TextSizeSettings'
+import {TextSizeSettings} from './TextSizeSettings'
 import {PluginThemeSetting} from './PluginThemeSetting'
 import {PluginIconThemeSetting} from './PluginIconThemeSetting'
 import {LocalDataSettings} from './LocalDataSettings'
@@ -165,7 +165,7 @@ export function SettingsView({embedded = false, onOpenExtensions, onOpenPluginSe
             icon={attention ? <TriangleAlert className="sync-warning-icon" /> : <Cloud />}
             title={<span className="sync-entry-title">云同步{attention && <span className="sync-warning-label">待处理</span>}</span>}
             reveal={reveal}
-            description={attention || (sync.data?.config.enabled ? `${sync.data.config.provider === 'cloud' ? 'BiliMusic 云' : '坚果云'} · 已开启` : sync.data?.config.initialized ? '已暂停' : '在不同设备间同步音乐资料与听歌统计')}
+            description={attention || (sync.data?.config.enabled ? `${sync.data.config.provider === 'cloud' ? '内置云（暂不可用）' : '坚果云'} · 已开启` : sync.data?.config.initialized ? '已暂停' : '在不同设备间同步音乐资料与听歌统计')}
           >
             <SyncSettings embedded />
           </SettingsDisclosure>
@@ -201,7 +201,7 @@ export function SettingsView({embedded = false, onOpenExtensions, onOpenPluginSe
         </div>
       </section>
       <section className="settings-group" aria-labelledby="settings-about">
-        <h3 id="settings-about">关于 BiliMusic</h3>
+        <h3 id="settings-about">关于 Vidless</h3>
         <div className="settings-group-body">
           <UpdateSettings />
           <DiagnosticsSettings />

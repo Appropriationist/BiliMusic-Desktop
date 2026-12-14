@@ -4,7 +4,7 @@ import {accountEpoch} from './accountScope'
 import {readFeedbackAccount, readTrackedFeedbackUpdates} from './feedback'
 import {feedbackNotificationsEnabled, notifyFeedbackUpdateProgress, recordFeedbackUpdateRevisions} from './feedbackNotifications'
 
-const storageKey = 'bilimusic:feedback-read-revisions'
+const storageKey = 'Vidless:feedback-read-revisions'
 const revisionFormat = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/
 const pollInterval = 15 * 60_000
 const foregroundInterval = 5 * 60_000

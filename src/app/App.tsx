@@ -1,4 +1,4 @@
-﻿import {ConfirmRemovalDialog} from '../shared/ConfirmRemovalDialog'
+import {ConfirmRemovalDialog} from '../shared/ConfirmRemovalDialog'
 import {ThemeControlIcon} from '../shared/ThemeControlIcon'
 import {isTopOverlay} from '../shared/overlayStack'
 import {useOverlayDismiss} from '../shared/useOverlayDismiss'
@@ -978,7 +978,7 @@ export function App() {
         <aside inert={browseInert || (queueSheet && queueOpen)} className="rail" aria-label="主导航">
           <button
             className="brand-mark"
-            aria-label="BiliMusic 首页"
+            aria-label="Vidless 首页"
             onClick={() => {
               resetCollection()
               setActiveNav(HOME_NAV)
@@ -1025,7 +1025,7 @@ export function App() {
 
         <aside inert={browseInert || (queueSheet && queueOpen)} id="library-navigation" className="library-panel" aria-label="收藏库导航">
           <header className="library-brand">
-            <h1>BiliMusic</h1>
+            <h1>Vidless</h1>
           </header>
           <section className="sidebar-section">
             <div className="section-heading">

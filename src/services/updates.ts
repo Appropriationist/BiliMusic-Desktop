@@ -12,8 +12,8 @@ export const currentRelease = version
  * code came from and offered them the wrong binary. Both helpers below refuse to
  * open anything while these are empty, and the settings page hides the buttons.
  */
-const downloadPage = ''
-const releaseNotesPage = ''
+const downloadPage = 'https://github.com/Appropriationist/BiliMusic-Desktop/releases'
+const releaseNotesPage = 'https://github.com/Appropriationist/BiliMusic-Desktop/releases'
 export type UpdateRelease = {version: string; build?: number; currentBuild?: number; available: boolean; installable?: boolean; requestId?: string; platform?: string; size?: number; updateNotes?: string[]}
 export type UpdateCheck = UpdateRelease & {status: 'available' | 'current' | 'ahead' | 'unsupported'}
 export type UpdateProgress = {phase: 'downloading' | 'verifying' | 'ready'; received: number; total?: number}
@@ -22,7 +22,7 @@ type UpdateState = {phase: Phase; result?: UpdateCheck; error: string; notice: s
 const errorText = (cause: unknown) => (cause instanceof Error ? cause.message : typeof cause === 'string' ? cause : cause && typeof cause === 'object' && 'message' in cause && typeof cause.message === 'string' ? cause.message : '更新失败，请稍后重试')
 
 export async function checkForUpdate(): Promise<UpdateCheck> {
-  if (!isTauri()) throw new Error('请在 BiliMusic 应用中检查更新')
+  if (!isTauri()) throw new Error('请在 Vidless 应用中检查更新')
   const release = await invoke<UpdateRelease>('app_check_update')
   const order = compareVersions(release.version, currentRelease) || (release.build ?? 0) - (release.currentBuild ?? 0)
   return {...release, status: !release.available ? 'unsupported' : order > 0 ? 'available' : order < 0 ? 'ahead' : 'current'}

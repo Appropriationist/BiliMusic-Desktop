@@ -248,7 +248,7 @@ export async function confirm(session: PluginSession, call: Call, detail: string
   requireAction(call)
   await invoke('extension_focus_main', {request: call.request})
   checkCall(call)
-  if (!(await ask(`插件 ${session.manifest.id} 请求${detail}。`, {title: 'BiliMusic 插件权限', kind: 'warning'}))) failure('user_cancelled', '操作已取消')
+  if (!(await ask(`插件 ${session.manifest.id} 请求${detail}。`, {title: 'Vidless 插件权限', kind: 'warning'}))) failure('user_cancelled', '操作已取消')
   checkCall(call)
   session.check()
 }

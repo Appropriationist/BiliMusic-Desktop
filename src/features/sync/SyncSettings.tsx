@@ -201,7 +201,7 @@ export function SyncSettings({embedded = false}: {embedded?: boolean} = {}) {
               </div>
               <div className="sync-heading-copy">
                 <h3>云同步</h3>
-                <p>{connected ? `${saved?.provider === 'cloud' ? 'BiliMusic 云' : '坚果云'} · ${saved?.enabled ? (saved.initialized ? '已开启' : '待首次同步') : '已暂停'}` : '在不同设备间同步你的音乐资料，默认关闭'}</p>
+                <p>{connected ? `${saved?.provider === 'cloud' ? '内置云（暂不可用）' : '坚果云'} · ${saved?.enabled ? (saved.initialized ? '已开启' : '待首次同步') : '已暂停'}` : '在不同设备间同步你的音乐资料，默认关闭'}</p>
               </div>
             </>
           )}
@@ -235,7 +235,7 @@ export function SyncSettings({embedded = false}: {embedded?: boolean} = {}) {
         </div>
       )}
       {!inDesktopShell ? (
-        <p className="sync-note">请在 BiliMusic 客户端中配置同步。</p>
+        <p className="sync-note">请在 Vidless 客户端中配置同步。</p>
       ) : (
         <>
           {connected && (
@@ -272,12 +272,12 @@ export function SyncSettings({embedded = false}: {embedded?: boolean} = {}) {
                   <span id="sync-provider-label">同步服务</span>
                   <div className="sync-provider-picker" role="group" aria-labelledby="sync-provider-label">
                     <ActionMenu
-                      label={`同步服务：${config.provider === 'cloud' ? 'BiliMusic 云' : '坚果云'}`}
+                      label={`同步服务：${config.provider === 'cloud' ? '内置云（暂不可用）' : '坚果云'}`}
                       panelClassName="sync-provider-menu"
                       icon={
                         <>
                           <Cloud size={16} />
-                          <span>{config.provider === 'cloud' ? 'BiliMusic 云' : '坚果云'}</span>
+                          <span>{config.provider === 'cloud' ? '内置云（暂不可用）' : '坚果云'}</span>
                           <ChevronDown size={16} />
                         </>
                       }
@@ -302,7 +302,7 @@ export function SyncSettings({embedded = false}: {embedded?: boolean} = {}) {
                           </button>
                           <button type="button" role="menuitemradio" aria-checked={config.provider === 'cloud'} disabled>
                             <span>
-                              BiliMusic 云<small>暂不可用</small>
+                              内置云（暂不可用）<small>暂不可用</small>
                             </span>
                             {config.provider === 'cloud' && <Check size={16} />}
                           </button>
@@ -332,7 +332,7 @@ export function SyncSettings({embedded = false}: {embedded?: boolean} = {}) {
                     <p className="sync-note">凭据保存在系统安全存储中，直接连接坚果云。</p>
                   </>
                 ) : (
-                  <p className="sync-note">BiliMusic 云暂不可用，请选择坚果云连接。</p>
+                  <p className="sync-note">内置云（暂不可用）暂不可用，请选择坚果云连接。</p>
                 )}
                 <label className="sync-check">
                   <input type="checkbox" checked={config.history} onChange={e => setConfig({...config, history: e.target.checked})} />
@@ -492,7 +492,7 @@ export function SyncSettings({embedded = false}: {embedded?: boolean} = {}) {
               <details>
                 <summary>隐私与存储说明</summary>
                 <p>只同步个人资料，不上传音视频或登录会话缓存。关联收藏夹只同步导入清单和名称，内容从 B 站重新读取。失去所有同步列表引用的歌曲修改不再上传。每个收藏合集只保留一条续播进度。关闭播放记录同步后，已上传的播放记录仍会保留在云端。</p>
-                <p>BiliMusic 云保存B站UID和设备令牌摘要，令牌30天到期；身份核验会话不落库。删除云端资料会撤销全部设备令牌，加密备份最多保留两个日版本，删除内容随轮换清除。坚果云凭据不发送到BiliMusic。传输使用HTTPS，不是端到端加密。</p>
+                <p>内置云（暂不可用）保存B站UID和设备令牌摘要，令牌30天到期；身份核验会话不落库。删除云端资料会撤销全部设备令牌，加密备份最多保留两个日版本，删除内容随轮换清除。坚果云凭据不发送到Vidless。传输使用HTTPS，不是端到端加密。</p>
                 <p>每个账号最多500个歌单、5000首歌曲、10000个歌单成员。坚果云使用增量同步，每个同步对象上限12MB；请将所有设备更新到支持新版同步的版本。</p>
               </details>
             </div>

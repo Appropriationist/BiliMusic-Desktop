@@ -85,7 +85,7 @@ export function MiniPlayer({busy, onRestore, onFavorite, favoritePending, onErro
         <Artwork src={current?.coverUrl} adaptAspect />
       </button>
       <div className="mini-player-info" data-tauri-drag-region>
-        <MarqueeText text={current?.title || 'BiliMusic'} title />
+        <MarqueeText text={current?.title || 'Vidless'} title />
         <MiniLyric visible={lyricsVisible} />
       </div>
       <div className="mini-player-controls">

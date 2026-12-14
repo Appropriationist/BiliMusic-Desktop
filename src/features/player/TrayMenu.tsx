@@ -1,4 +1,4 @@
-﻿import type React from 'react'
+import type React from 'react'
 import type {RefObject} from 'react'
 import {invoke} from '@tauri-apps/api/core'
 /**
@@ -93,7 +93,7 @@ export function TrayMenu({
     <section className="tray-menu" aria-label="托盘菜单" ref={root}>
       {nowPlaying && (
         <div className="tray-menu-now">
-          <button type="button" className="tray-menu-now-track" onClick={onOpenApp} aria-label="打开 BiliMusic">
+          <button type="button" className="tray-menu-now-track" onClick={onOpenApp} aria-label="打开 Vidless">
             <span className="tray-menu-now-art">
               {nowPlaying.coverUrl ? <img src={nowPlaying.coverUrl} alt="" /> : <Sparkles size={16} />}
             </span>
@@ -167,7 +167,7 @@ export function TrayMenu({
       <div className="tray-menu-list">
         <button type="button" onClick={() => send({action: 'show'})}>
           <ArrowUpRight size={16} />
-          <span>打开 BiliMusic</span>
+          <span>打开 Vidless</span>
         </button>
         <button type="button" className="tray-menu-quit" onClick={() => send({action: 'quit'})}>
           <Power size={16} />

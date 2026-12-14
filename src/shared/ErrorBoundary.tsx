@@ -53,7 +53,7 @@ export class ErrorBoundary extends Component<Props, State> {
     const where = failingComponent(info.componentStack ?? undefined)
     this.setState({where})
     // Kept in the console so `诊断记录` and a devtools session both have it.
-    console.error('[BiliMusic] 界面渲染出错', error, info.componentStack)
+    console.error('[Vidless] 界面渲染出错', error, info.componentStack)
   }
 
   render() {

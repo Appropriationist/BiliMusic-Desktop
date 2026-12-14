@@ -112,7 +112,7 @@ export function CloseConfirmDialog({
   return (
     <div className="close-confirm-backdrop" role="presentation" onMouseDown={event => event.target === event.currentTarget && onCancel()}>
       <div className="close-confirm" role="dialog" aria-modal="true" aria-labelledby="close-confirm-title">
-        <h2 id="close-confirm-title">要关闭 BiliMusic 吗？</h2>
+        <h2 id="close-confirm-title">要关闭 Vidless 吗？</h2>
         <p>最小化会继续播放，可以从托盘恢复；退出会完全关闭程序。</p>
         <div className="close-confirm-choices">
           <button ref={first} type="button" className="close-confirm-option" onClick={() => onDecide('tray')}>

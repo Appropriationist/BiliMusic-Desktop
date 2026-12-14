@@ -140,7 +140,7 @@ export function LocalBackupDialog({preview, busy, error, large, close, confirm}:
     <div className="local-data-preview">
       <p className="local-data-meta">
         <time dateTime={preview.exportedAt}>{new Date(preview.exportedAt).toLocaleString('zh-CN', {hour12: false})}</time>
-        <span>BiliMusic {preview.appVersion}</span>
+        <span>Vidless {preview.appVersion}</span>
         <span>{preview.accountScope === 'guest' ? '游客资料' : '账号资料'}</span>
       </p>
       <dl className="local-data-counts">

@@ -17,7 +17,7 @@ export function CollectionRemovalDialog({item, onClose}: {readonly item: Pick<Co
         if (current()) await client.invalidateQueries({queryKey: accountQueryKey('collections')})
       }}
     >
-      {creator ? `取消在 BiliMusic 中关注「${label}」？` : `取消收藏「${label}」？`}
+      {creator ? `取消在 Vidless 中关注「${label}」？` : `取消收藏「${label}」？`}
     </ConfirmRemovalDialog>
   )
 }

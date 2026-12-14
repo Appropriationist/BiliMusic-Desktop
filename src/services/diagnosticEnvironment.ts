@@ -134,7 +134,7 @@ export function readDiagnosticEnvironment(): Promise<DiagnosticEnvironment> {
 
 export function formatDiagnosticEnvironment(version: string, environment: DiagnosticEnvironment) {
   return [
-    `BiliMusic ${version}${environment.largeScreen ? ' · 车机 / TV' : ''}`,
+    `Vidless ${version}${environment.largeScreen ? ' · 车机 / TV' : ''}`,
     `系统 ${environment.system}`,
     environment.systemBuild && `系统构建 ${environment.systemBuild}`,
     environment.apiLevel && `系统 API ${environment.apiLevel}`,

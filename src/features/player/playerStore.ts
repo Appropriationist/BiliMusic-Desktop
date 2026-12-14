@@ -1607,7 +1607,7 @@ if (isMobile)
         const current = usePlayerStore.getState()
         return syncNativeQueue(current.queue, current.repeatMode, current.shuffled, current.resumeThresholdSeconds, current.queueSource)
       })
-      void nativeQueuePending.catch(error => console.warn('BiliMusic: queue update failed', error))
+      void nativeQueuePending.catch(error => console.warn('Vidless: queue update failed', error))
     }
   })
 
@@ -1618,7 +1618,7 @@ if (isMobile) {
     const state = usePlayerStore.getState()
     return syncNativeQueue(state.queue, state.repeatMode, state.shuffled, state.resumeThresholdSeconds, state.queueSource)
   })
-  void nativeQueuePending.catch(error => console.warn('BiliMusic: initial queue update failed', error))
+  void nativeQueuePending.catch(error => console.warn('Vidless: initial queue update failed', error))
 }
 
 // Start once per app launch, after the system player reports its existing session.

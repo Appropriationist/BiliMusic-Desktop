@@ -40,6 +40,6 @@ export function clearLegacyPluginStorage(plugin: string) {
     const key = localStorage.key(index)
     if (key?.startsWith(own)) localStorage.removeItem(key)
   }
-  localStorage.removeItem('bilimusic.plugin.settings:' + plugin)
-  localStorage.removeItem('bilimusic.plugin.tasks:' + plugin)
+  localStorage.removeItem('Vidless.plugin.settings:' + plugin)
+  localStorage.removeItem('Vidless.plugin.tasks:' + plugin)
 }

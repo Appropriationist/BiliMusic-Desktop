@@ -279,7 +279,7 @@ function PluginSafeMode() {
 const pluginRowId = (id: string) => `plugin-row-${id}`
 
 function pluginAuthor(entry: PluginEntry, snapshot?: PluginSnapshot) {
-  return snapshot?.catalog?.authors.find(author => author.id === entry.author)?.name ?? (entry.author === 'bilimusic' ? 'BiliMusic' : entry.author)
+  return snapshot?.catalog?.authors.find(author => author.id === entry.author)?.name ?? (entry.author === 'Vidless' ? 'Vidless' : entry.author)
 }
 
 function installedStatus(installed?: InstalledPlugin) {

@@ -1,22 +1,28 @@
-﻿use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize};
 #[cfg(any(all(desktop, not(target_env = "ohos")), target_os = "android", test))]
 use std::cmp::Ordering;
 use std::{collections::HashSet, time::Duration};
 
-// No update channel is published yet.
+// The update channel is this fork's own repository.
 //
-// These used to point at the upstream project's own site, Gitee mirror and
-// GitHub repository. A build of this fork therefore asked a third party for its
-// version manifest, showed that project's release notes, and offered to install
-// its binary over this one — wrong in two ways at once: it hands the upstream
-// maintainers telemetry about our installs, and it would replace our build with
-// theirs.
+// `RELEASE_ENDPOINTS` is read as a plain list of URLs holding the version
+// manifest; `fetch_selection` GETs each in turn and takes the first that parses.
+// A raw file on the main branch is enough — no API, no token, no rate limit —
+// and the manifest ships with the code, so publishing a release is a commit.
 //
-// An empty endpoint list makes the check a no-op that reports "up to date". Set
-// these to our own release feed when we publish one; nothing else has to change.
-pub const DOWNLOAD_PAGE: &str = "";
-pub const RELEASE_NOTES_PAGE: &str = "";
-pub const RELEASE_ENDPOINTS: [&str; 0] = [];
+// `UPDATER_ENDPOINTS` stays empty: Tauri's own updater needs a signing key pair
+// and would replace this build with whatever the key signs. This fork ships its
+// package through the manifest instead, which keeps the download URL, the size
+// and the hash in one reviewable place.
+//
+// `DOWNLOAD_PAGE` and `RELEASE_NOTES_PAGE` are opened by the settings buttons.
+pub const DOWNLOAD_PAGE: &str =
+    "https://github.com/Appropriationist/BiliMusic-Desktop/releases";
+pub const RELEASE_NOTES_PAGE: &str =
+    "https://github.com/Appropriationist/BiliMusic-Desktop/releases";
+pub const RELEASE_ENDPOINTS: [&str; 1] = [
+    "https://raw.githubusercontent.com/Appropriationist/BiliMusic-Desktop/main/updates/manifest.json",
+];
 #[cfg(all(desktop, not(target_env = "ohos")))]
 pub const UPDATER_ENDPOINTS: [&str; 0] = [];
 const MAX_MANIFEST_BYTES: usize = 128 * 1024;
@@ -696,5 +702,17 @@ mod tests {
             )
             .is_empty()
         );
+    }
+}
+
+#[cfg(test)]
+mod verify {
+    // 用真实的 manifest 文件验证解析与版本比较
+    #[test]
+    fn our_manifest_parses() {
+        let text = std::fs::read_to_string("../updates/manifest.json").unwrap();
+        let rel = super::parse_manifest(text.as_bytes(), "windows", "x86_64").unwrap();
+        assert_eq!(rel.version, "0.0.1");
+        assert!(!rel.available, "same version means no update offered");
     }
 }

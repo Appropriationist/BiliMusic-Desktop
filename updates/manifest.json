@@ -1,0 +1,13 @@
+{
+  "version": "0.0.1",
+  "platforms": [
+    {
+      "id": "windows",
+      "status": "supported",
+      "version": "0.0.1",
+      "build": 1,
+      "channels": []
+    }
+  ],
+  "updateNotes": []
+}

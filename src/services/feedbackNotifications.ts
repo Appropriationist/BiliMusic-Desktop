@@ -4,10 +4,10 @@ import {requestSystemNotificationPermission, sendSystemNotification, systemNotif
 // no plugin build, so the preference stays hidden there.
 // Revisions are recorded even while notifications are off: turning the option
 // on should announce later progress, not replay everything already seen.
-const preferenceKey = 'bilimusic:feedback-notifications'
-const notifiedKey = 'bilimusic:feedback-notified-revisions'
+const preferenceKey = 'Vidless:feedback-notifications'
+const notifiedKey = 'Vidless:feedback-notified-revisions'
 const revisionFormat = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/
-const notificationTitle = 'BiliMusic 反馈有新进展'
+const notificationTitle = 'Vidless 反馈有新进展'
 export type NotificationPreferenceResult = {enabled: boolean; reason?: 'denied' | 'unsupported'}
 
 export function feedbackNotificationsSupported() {
