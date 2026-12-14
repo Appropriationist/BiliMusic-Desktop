@@ -2,6 +2,13 @@
   "name": "bilimusic-desktop",
   "private": true,
   "version": "0.0.1",
+  "description": "以 Bilibili 为音源、QQ 音乐曲库为检索入口的桌面音乐播放器",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/PLACEHOLDER/BiliMusic-Desktop.git"
+  },
+  "homepage": "https://github.com/PLACEHOLDER/BiliMusic-Desktop",
   "type": "module",
   "scripts": {
     "dev": "vite",
