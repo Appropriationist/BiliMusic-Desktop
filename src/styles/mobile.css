@@ -313,3 +313,20 @@
   }
   :root[data-layout="mobile"] .lyrics-topbar[data-duplicate-preview] > span { display:block;text-align:center; }
 }
+
+/* ---- Unverified import match ----
+   An import matched automatically gets a small outlined button on the row. It has
+   to be noticeable without competing with the favourite heart beside it, so it uses
+   the accent colour as an outline rather than a fill: present when looked for,
+   quiet when not. Turning the row into a warning banner would be louder than the
+   problem, which is "this may be the wrong upload", not "something is broken". */
+.icon-action.import-unverified {
+  color: var(--cyan);
+  border: 1px solid color-mix(in srgb, var(--cyan) 34%, transparent);
+  background: color-mix(in srgb, var(--cyan) 8%, transparent);
+}
+
+.icon-action.import-unverified:hover {
+  border-color: color-mix(in srgb, var(--cyan) 60%, transparent);
+  background: color-mix(in srgb, var(--cyan) 14%, transparent);
+}

@@ -9,7 +9,7 @@ import {accountQueryKey} from '../../services/queryKeys'
 import {useDownloadedTrackIds} from '../downloads/useDownloadedTrackIds'
 import {accountEpoch} from '../../services/accountScope'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
-import {Heart, Library, ListPlus, Play} from '../../shared/icons'
+import {Heart, Library, ListPlus, Play, Search} from '../../shared/icons'
 import {useEffect, useMemo, useRef, useState} from 'react'
 import type {Track} from '../../domain/track'
 import {commandErrorMessage, FAVORITES_PLAYLIST_ID, listLibraryTracks, listPlaylistTracks, listRecentTracks, removeTracksFromPlaylist, reorderPlaylist, toggleStoredFavorite} from '../../services/desktopApi'
@@ -503,6 +503,31 @@ export function LibraryView({
                   <span className="library-duration">{formatTrackDuration(track.durationSeconds)}</span>
                   {!selection.selecting && (
                     <div className="library-track-actions">
+                      {/*
+                        A matched-but-unverified import.
+
+                        An automatic match is the app's guess: it picked an upload
+                        because the title, artist and duration lined up, and most of
+                        the time that is right. When it is wrong the row still looks
+                        normal — nothing tells the user, and the only way to fix it is
+                        to know that 「更换视频」 hides behind the ellipsis.
+
+                        This says so in one icon and opens the replacement dialog
+                        directly, skipping the menu step. Shown only for imports
+                        matched automatically: a manual choice is the user's own and
+                        does not need questioning, and a non-import track was picked by
+                        hand in the first place.
+                      */}
+                      {entry?.mode === 'automatic' && (
+                        <button
+                          className="icon-action import-unverified"
+                          onClick={() => setReplacement(entry)}
+                          title="核对匹配的版本"
+                          aria-label={`核对「${playlistTrackTitle(track, entry?.song)}」的匹配版本`}
+                        >
+                          <Search size={17} />
+                        </button>
+                      )}
                       <button className={track.liked ? 'icon-action liked' : 'icon-action'} aria-busy={favoritePending.has(track.id)} onClick={() => void toggleFavorite(track)} aria-label={track.liked ? '取消喜欢' : '添加喜欢'}>
                         <Heart size={17} fill={track.liked ? 'currentColor' : 'none'} />
                       </button>
