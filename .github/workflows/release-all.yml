@@ -24,7 +24,7 @@ env:
   BILIMUSIC_BUILD_NUMBER: ${{ inputs.build_number }}
 jobs:
   frontend:
-    if: github.repository == 'licpp/BiliMusic-Desktop' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Appropriationist/BiliMusic-Desktop' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     outputs:
@@ -65,7 +65,7 @@ jobs:
           retention-days: 7
           if-no-files-found: error
   desktop:
-    if: github.repository == 'licpp/BiliMusic-Desktop' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Appropriationist/BiliMusic-Desktop' && github.ref == 'refs/heads/main'
     environment: release-production
     needs: frontend
     timeout-minutes: 55

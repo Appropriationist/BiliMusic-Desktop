@@ -55,7 +55,7 @@ jobs:
       macos_verify: ${{ steps.plan.outputs.macos_verify }}
     steps:
       - name: Require the main branch of the release repository
-        if: github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/main' || github.repository != 'licpp/BiliMusic-Desktop'
+        if: github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/main' || github.repository != 'Appropriationist/BiliMusic-Desktop'
         run: |
           echo 'Dispatch this release workflow from main in the BiliMusic release repository.'
           exit 1
@@ -76,7 +76,7 @@ jobs:
 
   build-android:
     needs: plan
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'licpp/BiliMusic-Desktop' && needs.plan.outputs.android != '[]'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Appropriationist/BiliMusic-Desktop' && needs.plan.outputs.android != '[]'
     environment: release-production
     runs-on: ubuntu-latest
     timeout-minutes: 65
@@ -148,7 +148,7 @@ jobs:
 
   build-desktop:
     needs: plan
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'licpp/BiliMusic-Desktop' && needs.plan.outputs.desktop != '[]'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Appropriationist/BiliMusic-Desktop' && needs.plan.outputs.desktop != '[]'
     environment: release-production
     runs-on: ${{ matrix.os }}
     timeout-minutes: 65
@@ -188,7 +188,7 @@ jobs:
 
   build-ios:
     needs: plan
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'licpp/BiliMusic-Desktop' && needs.plan.outputs.ios == 'true'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Appropriationist/BiliMusic-Desktop' && needs.plan.outputs.ios == 'true'
     environment: release-production
     runs-on: macos-15
     timeout-minutes: 45
@@ -235,7 +235,7 @@ jobs:
 
   build-ohos:
     needs: plan
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'licpp/BiliMusic-Desktop' && needs.plan.outputs.ohos == 'true'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'Appropriationist/BiliMusic-Desktop' && needs.plan.outputs.ohos == 'true'
     environment: release-production
     runs-on: macos-15
     timeout-minutes: 65
@@ -331,7 +331,7 @@ jobs:
     needs: [plan, build-android, build-desktop, build-ios, build-ohos]
     if: >-
       always() && !cancelled() && github.event_name == 'workflow_dispatch' &&
-      github.ref == 'refs/heads/main' && github.repository == 'licpp/BiliMusic-Desktop' &&
+      github.ref == 'refs/heads/main' && github.repository == 'Appropriationist/BiliMusic-Desktop' &&
       needs.plan.result == 'success' &&
       (needs.build-android.result == 'success' || needs.build-android.result == 'skipped') &&
       (needs.build-desktop.result == 'success' || needs.build-desktop.result == 'skipped') &&

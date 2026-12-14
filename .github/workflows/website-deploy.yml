@@ -22,7 +22,7 @@ permissions: { contents: read }
 concurrency: { group: bilimusic-website-deploy, cancel-in-progress: false }
 jobs:
   test:
-    if: github.ref == 'refs/heads/main' && github.repository == 'licpp/BiliMusic-Desktop'
+    if: github.ref == 'refs/heads/main' && github.repository == 'Appropriationist/BiliMusic-Desktop'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -39,7 +39,7 @@ jobs:
       - run: python -m unittest scripts/tests/test_deploy_website.py
 
   deploy:
-    if: github.ref == 'refs/heads/main' && github.repository == 'licpp/BiliMusic-Desktop'
+    if: github.ref == 'refs/heads/main' && github.repository == 'Appropriationist/BiliMusic-Desktop'
     needs: test
     environment: release-production
     runs-on: ubuntu-latest
