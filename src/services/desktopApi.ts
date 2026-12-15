@@ -1,4 +1,4 @@
-import type {DiagnosticSource} from './diagnostics'
+﻿import type {DiagnosticSource} from './diagnostics'
 import {withTrackTitle} from '../domain/sourceTitle'
 import {sourceTrack} from '../domain/importedPresentation'
 import type {ImportedEntriesSnapshot} from '../domain/importedEntry'
@@ -66,9 +66,17 @@ export function getVideoDescription(bvid: string): Promise<BiliVideoDescription>
   return invoke<BiliVideoDescription>('bili_video_description', {bvid})
 }
 
-export async function searchBilibili(keyword: string, page = 1): Promise<BiliSearchPage> {
+/**
+ * Search Bilibili videos.
+ *
+ * `remember` decides whether the query goes into the user-facing search history.
+ * Only a search the user typed should: the same command also serves the importer
+ * and the collection browser, and recording those filled the history with titles
+ * nobody searched for — the list showed dozens of entries the user never entered.
+ */
+export async function searchBilibili(keyword: string, page = 1, remember = false): Promise<BiliSearchPage> {
   if (!inDesktopShell) return {items: [], page, pageSize: 20, total: 0}
-  return invoke<BiliSearchPage>('bili_search', {keyword, page, pageSize: 20})
+  return invoke<BiliSearchPage>('bili_search', {keyword, page, pageSize: 20, remember})
 }
 
 /**

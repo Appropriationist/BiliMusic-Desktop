@@ -20,7 +20,7 @@ for (const concurrency of [1, 2]) {
       {
         name: 'virtual-import-network',
         setup(b) {
-          b.onLoad({filter: /[/\\]src[/\\]services[/\\]playlistImport\.ts$/}, async args => ({contents: (await readFile(args.path, 'utf8')).replace('const MATCH_CONCURRENCY = 2', `const MATCH_CONCURRENCY = ${concurrency}`), loader: 'ts', resolveDir: dirname(args.path)}))
+          b.onLoad({filter: /[/\\]src[/\\]services[/\\]playlistImport\.ts$/}, async args => ({contents: (await readFile(args.path, 'utf8')).replace(/const MATCH_CONCURRENCY = \d+/, `const MATCH_CONCURRENCY = ${concurrency}`), loader: 'ts', resolveDir: dirname(args.path)}))
           b.onResolve({filter: /desktopApi$|accountScope$|^@tauri-apps\/api\/core$/}, a => ({path: a.path, namespace: 'fixture'}))
           b.onLoad({filter: /.*/, namespace: 'fixture'}, ({path}) => ({
             contents: path.endsWith('desktopApi')

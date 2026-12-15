@@ -1,4 +1,4 @@
-use super::account::check_account_session;
+﻿use super::account::check_account_session;
 use crate::domain::track::SourceIdentity;
 use crate::infrastructure::database::Database;
 use crate::infrastructure::media_proxy::MediaProxy;
@@ -198,6 +198,7 @@ pub async fn bili_search(
     database: State<'_, Database>,
     keyword: String,
     page: Option<u32>,
+    remember: Option<bool>,
     page_size: Option<u32>,
 ) -> Result<SearchPage, CommandError> {
     let keyword = keyword.trim();
@@ -215,7 +216,18 @@ pub async fn bili_search(
         && let Ok(connection) = database.0.lock()
     {
         check_account_session(&connection, &session)?;
-        if result.is_ok() {
+        /*
+          Only a search the user typed is remembered.
+
+          The same command also serves the importer and the collection browser.
+          Recording those filled the history with titles nobody searched for: the
+          dropdown showed dozens of entries the user never entered, mostly song
+          titles picked up while matching a playlist.
+
+          The flag defaults to false, so a caller that was not updated records
+          nothing rather than silently adding noise.
+        */
+        if result.is_ok() && remember.unwrap_or(false) {
             let _ = SearchHistoryRepository::record(&connection, keyword);
         }
     }

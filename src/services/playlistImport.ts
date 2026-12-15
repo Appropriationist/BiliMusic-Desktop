@@ -39,7 +39,7 @@ let searchGate = Promise.resolve()
 let detailGate = Promise.resolve()
 let detailRequests = 0
 const detailWaiters: (() => void)[] = []
-const MATCH_CONCURRENCY = 2
+const MATCH_CONCURRENCY = 4
 
 const abortError = () => new DOMException('Stopped', 'AbortError')
 const delay = (ms: number, signal: AbortSignal) =>

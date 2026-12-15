@@ -1,0 +1,109 @@
+name: release-all-desktop
+run-name: BiliMusic desktop installers · build ${{ inputs.build_number }}
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: Build number for the selected installers
+        required: true
+        type: number
+        default: 1
+      target:
+        description: Installer target
+        type: choice
+        options: [all, windows, mac-intel, windows-x64, windows-arm64, linux-x64]
+        default: all
+permissions:
+  contents: read
+env:
+  BILIMUSIC_PLUGIN_PUBLIC_KEY: ${{ vars.BILIMUSIC_PLUGIN_PUBLIC_KEY }}
+  BILIMUSIC_PLUGIN_DESKTOP_PUBLIC_KEY: ${{ vars.BILIMUSIC_PLUGIN_DESKTOP_PUBLIC_KEY }}
+  BILIMUSIC_PLUGIN_DESKTOP_RECOVERY_PUBLIC_KEY: ${{ vars.BILIMUSIC_PLUGIN_DESKTOP_RECOVERY_PUBLIC_KEY }}
+  BILIMUSIC_PLUGIN_RECOVERY_PUBLIC_KEY: ${{ vars.BILIMUSIC_PLUGIN_RECOVERY_PUBLIC_KEY }}
+  RELEASE_SOURCE: ${{ github.sha }}
+  BILIMUSIC_BUILD_NUMBER: ${{ inputs.build_number }}
+jobs:
+  frontend:
+    if: github.repository == 'Appropriationist/BiliMusic-Desktop' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    outputs:
+      targets: ${{ steps.targets.outputs.result }}
+    steps:
+      - id: targets
+        uses: actions/github-script@v8
+        env:
+          INSTALLER_TARGET: ${{ inputs.target }}
+        with:
+          script: |
+            const targets = [
+              { id: 'mac-intel', os: 'macos-15-intel', target: 'x86_64-apple-darwin', arch: 'x64', bundle: 'dmg', artifact: 'bilimusic-macOS-intel' },
+              { id: 'windows-x64', os: 'windows-latest', target: 'x86_64-pc-windows-msvc', arch: 'x64', bundle: 'nsis', artifact: 'bilimusic-Windows-x64' },
+              { id: 'windows-arm64', os: 'windows-11-arm', target: 'aarch64-pc-windows-msvc', arch: 'arm64', bundle: 'nsis', artifact: 'bilimusic-Windows-arm64' },
+              { id: 'linux-x64', os: 'ubuntu-22.04', target: 'x86_64-unknown-linux-gnu', arch: 'x64', bundle: 'appimage,deb', artifact: 'bilimusic-Linux-x64' },
+            ]
+            const choice = process.env.INSTALLER_TARGET
+            const include = choice === 'all' ? targets : targets.filter(entry => entry.id === choice || choice === 'windows' && entry.id.startsWith('windows-'))
+            if (!include.length) throw Error('Unknown installer target')
+            return { include }
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_SOURCE }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: node scripts/verify-frontend-build.mjs dist standard safari13 shared
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-shared-frontend
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+  desktop:
+    if: github.repository == 'Appropriationist/BiliMusic-Desktop' && github.ref == 'refs/heads/main'
+    environment: release-production
+    needs: frontend
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.frontend.outputs.targets) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.RELEASE_SOURCE }}
+          persist-credentials: false
+      - name: Verify checked-out source
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$RELEASE_SOURCE"
+          git diff --exit-code
+          git status --short
+      - uses: ./.github/actions/release-desktop
+        with:
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          bundle: ${{ matrix.bundle }}
+          os: ${{ matrix.os }}
+          artifact: ${{ matrix.artifact }}
+          shared_frontend: 'true'
+          updater_key: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          updater_password: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.artifact }}
+          retention-days: 14
+          path: |
+            src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            src-tauri/target/${{ matrix.target }}/release/bundle/macos/*.app.tar.gz*
+            src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe*
+            src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+            src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
+            THIRD_PARTY_LICENSES-${{ matrix.artifact }}.json
+            build-provenance.json
+          if-no-files-found: error

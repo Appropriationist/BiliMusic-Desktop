@@ -93,7 +93,8 @@ function VideoResultsView({query, active = true, onCollectionOpen}: VideoResults
     queryKey: accountQueryKey('bilibili-search', query),
     initialPageParam: 1,
     queryFn: async ({pageParam}): Promise<{items: BiliSearchItem[]; total?: number; nextPage?: number}> => {
-      const page = await searchBilibili(query, pageParam)
+      // A search the user typed and submitted: worth remembering.
+      const page = await searchBilibili(query, pageParam, pageParam === 1)
       const more = page.items.length && page.page * page.pageSize < page.total
       return {items: page.items, total: page.total, nextPage: more ? page.page + 1 : undefined}
     },
