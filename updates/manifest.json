@@ -1,18 +1,18 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "platforms": [
     {
       "id": "windows",
       "status": "available",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "build": 1,
-      "file": "Vidless_0.1.0_x64-setup.exe",
-      "size": 7800355,
-      "sha256": "066912ed672a0862a8ccf458006af468fd1fc127ec4f9ac81f4f4e8ddd573c53",
+      "file": "Vidless_0.1.1_x64-setup.exe",
+      "size": 7799767,
+      "sha256": "308d19af9bb8bae911a40aa8df303d0bf40da6d23426bee3fa56c403aa2bcddb",
       "channels": [
         {
           "id": "github",
-          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.0/Vidless_0.1.0_x64-setup.exe"
+          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe"
         }
       ]
     },
@@ -34,29 +34,65 @@
     {
       "id": "android",
       "status": "available",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "build": 1,
-      "file": "Vidless_0.1.0_Android_arm64-selfsigned.apk",
+      "file": "Vidless_0.1.1_Android_arm64-selfsigned.apk",
       "size": 23929080,
-      "sha256": "a636661c6ca40af06a3636b2996ac59b1c276b2a777524040b1c1fb62de8f8e1",
+      "sha256": "caa5ff35c7477d99345b07fbcd5dec2d07ba486ede3820a38c46a9f5874eb1e7",
       "channels": [
         {
           "id": "github",
-          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.0/Vidless_0.1.0_Android_arm64-selfsigned.apk"
+          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/Vidless_0.1.1_Android_arm64-selfsigned.apk"
         }
       ]
     }
   ],
   "updateNotes": [
     {
-      "version": "0.1.0",
-      "builds": {"windows": 1, "android-large": 1, "android": 1},
+      "version": "0.1.1",
+      "builds": {
+        "windows": 1,
+        "android": 1
+      },
       "changes": [
-        {"id": "playlist-shuffle-order", "text": "歌单菜单新增「打乱歌单」，可随机重排当前歌单的保存顺序并尽量把同一歌手的歌穿插开。"},
-        {"id": "lyric-title-artist-ranking", "text": "歌词搜索：歌手正确的候选优先，歌名只差一个字且时长一致的版本会自动匹配。"},
-        {"id": "song-version-edition-and-part-pick", "text": "歌曲版本列表按 Live/卡拉OK 等类型优先排序；多 P 视频播放时优先选带人声的分 P。"},
-        {"id": "windows-package-assets", "text": "首次提供 Windows 安装包与便携版，支持从本仓库的更新清单检查新版本。"},
-        {"id": "android-car-and-phone", "text": "新增 Android 车机 / TV 通用版与 Android 手机 / 平板版 APK，支持后台播放、系统媒体控制和遥控器方向键导航。"}
+        {
+          "id": "source-expired-auto-skip",
+          "text": "B 站视频失效（404）时自动跳过并切到下一首；普通歌单和喜欢列表更换视频后，播放器立即使用新视频。"
+        },
+        {
+          "id": "mobile-nav-back-stack",
+          "text": "手机底部导航自适应列宽，搜索页和歌曲版本页补齐返回路径，系统返回先回搜索结果。"
+        }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "builds": {
+        "windows": 1,
+        "android-large": 1,
+        "android": 1
+      },
+      "changes": [
+        {
+          "id": "playlist-shuffle-order",
+          "text": "歌单菜单新增「打乱歌单」，可随机重排当前歌单的保存顺序并尽量把同一歌手的歌穿插开。"
+        },
+        {
+          "id": "lyric-title-artist-ranking",
+          "text": "歌词搜索：歌手正确的候选优先，歌名只差一个字且时长一致的版本会自动匹配。"
+        },
+        {
+          "id": "song-version-edition-and-part-pick",
+          "text": "歌曲版本列表按 Live/卡拉OK 等类型优先排序；多 P 视频播放时优先选带人声的分 P。"
+        },
+        {
+          "id": "windows-package-assets",
+          "text": "首次提供 Windows 安装包与便携版，支持从本仓库的更新清单检查新版本。"
+        },
+        {
+          "id": "android-car-and-phone",
+          "text": "新增 Android 车机 / TV 通用版与 Android 手机 / 平板版 APK，支持后台播放、系统媒体控制和遥控器方向键导航。"
+        }
       ]
     }
   ]
