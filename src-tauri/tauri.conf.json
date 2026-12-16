@@ -48,7 +48,7 @@
       "nsis"
     ],
     "category": "Music",
-    "shortDescription": "An independent desktop music client",
+    "shortDescription": "Vidless — a cross-platform music client",
     "createUpdaterArtifacts": false,
     "macOS": {
       "minimumSystemVersion": "12.0",

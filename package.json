@@ -6,9 +6,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Appropriationist/BiliMusic-Desktop.git"
+    "url": "https://github.com/Appropriationist/Vidless.git"
   },
-  "homepage": "https://github.com/Appropriationist/BiliMusic-Desktop",
+  "homepage": "https://github.com/Appropriationist/Vidless",
   "type": "module",
   "scripts": {
     "dev": "vite",

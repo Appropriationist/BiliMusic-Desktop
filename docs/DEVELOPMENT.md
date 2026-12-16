@@ -1,10 +1,10 @@
-# BiliMusic 开发指南
+# Vidless 开发指南
 
 各平台及 Android 大屏版共用 `main` 分支。
 
 ```sh
-git clone --branch main https://github.com/licpp/BiliMusic-Desktop.git
-cd BiliMusic-Desktop
+git clone --branch main https://github.com/Appropriationist/Vidless.git
+cd Vidless
 ```
 
 ## 本地开发与验证

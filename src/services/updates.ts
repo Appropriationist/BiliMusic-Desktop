@@ -12,8 +12,8 @@ export const currentRelease = version
  * code came from and offered them the wrong binary. Both helpers below refuse to
  * open anything while these are empty, and the settings page hides the buttons.
  */
-const downloadPage = 'https://github.com/Appropriationist/BiliMusic-Desktop/releases'
-const releaseNotesPage = 'https://github.com/Appropriationist/BiliMusic-Desktop/releases'
+const downloadPage = 'https://github.com/Appropriationist/Vidless/releases'
+const releaseNotesPage = 'https://github.com/Appropriationist/Vidless/releases'
 export type UpdateRelease = {version: string; build?: number; currentBuild?: number; available: boolean; installable?: boolean; requestId?: string; platform?: string; size?: number; updateNotes?: string[]}
 export type UpdateCheck = UpdateRelease & {status: 'available' | 'current' | 'ahead' | 'unsupported'}
 export type UpdateProgress = {phase: 'downloading' | 'verifying' | 'ready'; received: number; total?: number}

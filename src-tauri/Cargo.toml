@@ -1,7 +1,7 @@
 [package]
 name = "bilimusic-desktop"
 version = "0.1.1"
-description = "A clean-room desktop music client"
+description = "Vidless — a cross-platform music client"
 authors = ["BiliMusic Contributors"]
 edition = "2024"
 license = "MIT"

@@ -13,6 +13,10 @@
         {
           "id": "github",
           "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe"
+        },
+        {
+          "id": "github-current",
+          "url": "https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe"
         }
       ]
     },
@@ -21,13 +25,17 @@
       "status": "available",
       "version": "0.1.1",
       "build": 1,
-      "file": "BiliMusic_0.1.1_Android_LargeScreen_universal-selfsigned.apk",
+      "file": "Vidless_0.1.1_Android_LargeScreen_universal-selfsigned.apk",
       "size": 38338945,
       "sha256": "0627e2eba4453266b6b83a64e878f420e62e6e09d84d5d5b70ba622645b9c072",
       "channels": [
         {
           "id": "github",
-          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/BiliMusic_0.1.1_Android_LargeScreen_universal-selfsigned.apk"
+          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/Vidless_0.1.1_Android_LargeScreen_universal-selfsigned.apk"
+        },
+        {
+          "id": "github-current",
+          "url": "https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_Android_LargeScreen_universal-selfsigned.apk"
         }
       ]
     },
@@ -43,6 +51,10 @@
         {
           "id": "github",
           "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/Vidless_0.1.1_Android_arm64-selfsigned.apk"
+        },
+        {
+          "id": "github-current",
+          "url": "https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_Android_arm64-selfsigned.apk"
         }
       ]
     }

@@ -17,11 +17,11 @@ use std::{collections::HashSet, time::Duration};
 //
 // `DOWNLOAD_PAGE` and `RELEASE_NOTES_PAGE` are opened by the settings buttons.
 pub const DOWNLOAD_PAGE: &str =
-    "https://github.com/Appropriationist/BiliMusic-Desktop/releases";
+    "https://github.com/Appropriationist/Vidless/releases";
 pub const RELEASE_NOTES_PAGE: &str =
-    "https://github.com/Appropriationist/BiliMusic-Desktop/releases";
+    "https://github.com/Appropriationist/Vidless/releases";
 pub const RELEASE_ENDPOINTS: [&str; 1] = [
-    "https://raw.githubusercontent.com/Appropriationist/BiliMusic-Desktop/main/updates/manifest.json",
+    "https://raw.githubusercontent.com/Appropriationist/Vidless/main/updates/manifest.json",
 ];
 #[cfg(all(desktop, not(target_env = "ohos")))]
 pub const UPDATER_ENDPOINTS: [&str; 0] = [];
@@ -114,7 +114,7 @@ pub struct DownloadPackage {    pub version: String,
 /// points anywhere else is ignored, so publishing an update stays a deliberate
 /// act on the releases page.
 pub fn allowed_download_prefixes() -> &'static [&'static str] {
-    &["https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/"]
+    &["https://github.com/Appropriationist/Vidless/releases/download/"]
 }
 
 pub fn allowed_download(url: &str) -> bool {
