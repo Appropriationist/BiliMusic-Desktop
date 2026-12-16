@@ -25,9 +25,9 @@ Vidless 把两边接起来：
 | --- | --- |
 | ![在 Vidless 桌面端搜索周杰伦](docs/screenshots/desktop-search.png) | ![Vidless 歌词页：晴天封面与逐行歌词](docs/screenshots/desktop-lyrics.png) |
 
-| 歌曲版本列表 | 播放栏与音质选择 |
+| 歌曲版本列表 | 播放中的版本与播放栏 |
 | --- | --- |
-| ![同一首歌的 B 站上传版本列表，标注匹配评分](docs/screenshots/desktop-versions.png) | ![Vidless 播放中状态与音质菜单](docs/screenshots/desktop-playing.png) |
+| ![同一首歌的 B 站上传版本列表，标注匹配评分](docs/screenshots/desktop-versions.png) | ![Vidless 播放中的版本列表与底部播放栏](docs/screenshots/desktop-playing.png) |
 
 Android 大屏 / 车机（1280×720，横屏触控与遥控器布局）：
 
