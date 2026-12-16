@@ -15,17 +15,48 @@
           "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.0/Vidless_0.1.0_x64-setup.exe"
         }
       ]
+    },
+    {
+      "id": "android-large",
+      "status": "available",
+      "version": "0.1.0",
+      "build": 1,
+      "file": "BiliMusic_0.1.0_Android_LargeScreen_universal-selfsigned.apk",
+      "size": 38338945,
+      "sha256": "41499de0360afd50f4ad7a443b6adc4904e52fa8b97b6fe8732ceb367e9275e3",
+      "channels": [
+        {
+          "id": "github",
+          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.0/BiliMusic_0.1.0_Android_LargeScreen_universal-selfsigned.apk"
+        }
+      ]
+    },
+    {
+      "id": "android",
+      "status": "available",
+      "version": "0.1.0",
+      "build": 1,
+      "file": "Vidless_0.1.0_Android_arm64-selfsigned.apk",
+      "size": 23929080,
+      "sha256": "a636661c6ca40af06a3636b2996ac59b1c276b2a777524040b1c1fb62de8f8e1",
+      "channels": [
+        {
+          "id": "github",
+          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.0/Vidless_0.1.0_Android_arm64-selfsigned.apk"
+        }
+      ]
     }
   ],
   "updateNotes": [
     {
       "version": "0.1.0",
-      "builds": {"windows": 1},
+      "builds": {"windows": 1, "android-large": 1, "android": 1},
       "changes": [
         {"id": "playlist-shuffle-order", "text": "歌单菜单新增「打乱歌单」，可随机重排当前歌单的保存顺序并尽量把同一歌手的歌穿插开。"},
         {"id": "lyric-title-artist-ranking", "text": "歌词搜索：歌手正确的候选优先，歌名只差一个字且时长一致的版本会自动匹配。"},
         {"id": "song-version-edition-and-part-pick", "text": "歌曲版本列表按 Live/卡拉OK 等类型优先排序；多 P 视频播放时优先选带人声的分 P。"},
-        {"id": "windows-package-assets", "text": "首次提供 Windows 安装包与便携版，支持从本仓库的更新清单检查新版本。"}
+        {"id": "windows-package-assets", "text": "首次提供 Windows 安装包与便携版，支持从本仓库的更新清单检查新版本。"},
+        {"id": "android-car-and-phone", "text": "新增 Android 车机 / TV 通用版与 Android 手机 / 平板版 APK，支持后台播放、系统媒体控制和遥控器方向键导航。"}
       ]
     }
   ]
