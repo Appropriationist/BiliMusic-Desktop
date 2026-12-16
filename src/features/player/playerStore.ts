@@ -31,6 +31,9 @@ import {automaticResumePolicy, automaticResumePosition, isCollectionPlayback, no
 import {preparePlaybackStart} from './playbackStart'
 import {moveQueueTracks, reorderQueueTracks, type QueueReorderScope} from './queueGroups'
 import {replaceSeasonEntry} from './seasonQueue'
+import {isPendingImportTrack} from '../../domain/importedPending'
+import {resolveImportedForPlayback} from './importedResolutionBridge'
+import {setImportResolutionFailure} from './importResolutionState'
 import {isExpiredPlaybackSource, isConnectionError} from '../../services/userErrors'
 import {playbackDiagnosticStep, playbackIssue, type PlaybackIssue} from './playbackIssue'
 import {demoTracks} from '../library/demoTracks'
@@ -173,6 +176,7 @@ let accountResetting = false
 let accountReset: Promise<void> | undefined
 let queueFeedbackSerial = 0
 export const playbackIntent = () => queueIntent
+let pendingResolution: AbortController | undefined
 
 export function updatePlaybackQueue(expected: readonly string[], next: Track[]) {
   const state = usePlayerStore.getState()
@@ -538,6 +542,72 @@ export const usePlayerStore = create<PlayerState>()(
       repeatMode: 'off',
       play: async (track, startAt, refreshing = false, checkpointAt, originPlayback = false, expired) => {
         track = withTrackTitle(track)
+        if (isPendingImportTrack(track)) {
+          const entry = track.importedEntry
+          if (!entry || accountResetting || (!isMobile && desktopSleep.check())) return
+          const epoch = accountEpoch()
+          const token = ++playRequest
+          const control = new AbortController()
+          pendingResolution?.abort()
+          pendingResolution = control
+          const previous = get()
+          if (previous.current?.id !== track.id) flushPosition()
+          loadedTrackId = null
+          desktopObservation = undefined
+          desktopSeek = undefined
+          nativePositionObservedAt = undefined
+          initialPositionPending = false
+          if (audio) {
+            audio.pause()
+            audio.removeAttribute('src')
+            audio.load()
+          }
+          if (isMobile) await controlMobileAudio('pause').catch(() => undefined)
+          if (token !== playRequest || accountResetting || epoch !== accountEpoch()) return
+          set({current: track, status: 'resolving', progressSeconds: 0, durationSeconds: track.durationSeconds, error: null, queueFeedback: undefined})
+          const outcome = await resolveImportedForPlayback(entry, control.signal)
+          if (pendingResolution === control) pendingResolution = undefined
+          if (token !== playRequest || accountResetting || epoch !== accountEpoch()) return
+          if (outcome.kind === 'cancelled') return
+          if (outcome.kind !== 'matched') {
+            const message = outcome.kind === 'unmatched' ? outcome.message : '这首歌已从歌单移除'
+            set({status: 'error', error: playbackIssue('audio-source', null, message)})
+            return
+          }
+          const bound = withTrackTitle({...outcome.track, importedEntry: outcome.entry})
+          const state = get()
+          const replace = (list: Track[]) => {
+            let placed = false
+            const next: Track[] = []
+            for (const item of list) {
+              if (item.id === track.id || item.id === bound.id) {
+                if (!placed) {
+                  next.push(bound)
+                  placed = true
+                }
+                continue
+              }
+              next.push(item)
+            }
+            return placed ? next : list
+          }
+          const origins = state.queueOrigins?.[track.id] ?? ['']
+          const queueOrigins = {...state.queueOrigins}
+          delete queueOrigins[track.id]
+          queueOrigins[bound.id] = origins
+          ++queueIntent
+          set({
+            queue: replace(state.queue),
+            queueBase: replace(state.queueBase ?? state.queue),
+            queueOrigins,
+            current: bound,
+            durationSeconds: bound.durationSeconds
+          })
+          track = bound
+        } else {
+          pendingResolution?.abort()
+          pendingResolution = undefined
+        }
         if (accountResetting) return
         if (!isMobile && desktopSleep.check()) return
         const visibilityEpoch = accountEpoch(),

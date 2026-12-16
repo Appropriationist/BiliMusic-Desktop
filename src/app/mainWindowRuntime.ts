@@ -2,6 +2,7 @@ import type {QueryClient} from '@tanstack/react-query'
 import {startAutomaticLyrics} from '../features/lyrics/automaticLyrics'
 import {startCreatorQueue} from '../features/player/creatorQueue'
 import {startPreloadingNextTrack} from '../features/player/preloadNextTrack'
+import {startImportedBackgroundMatching} from '../features/player/importedPrefetchRuntime'
 import {startFloatingLyrics} from '../features/lyrics/floatingLyricsRuntime'
 import {startListeningStatistics} from '../features/player/listeningStatistics'
 import {installAccountQueryScope} from '../services/queryKeys'
@@ -26,6 +27,7 @@ export function installMainWindowRuntime(client: QueryClient) {
     startAutomaticLyrics(),
     startListeningStatistics(),
     startPreloadingNextTrack(),
+    startImportedBackgroundMatching(),
     startCreatorQueue(),
     startFloatingLyrics()
   ]

@@ -180,7 +180,7 @@ impl MediaProxy {
         server.task = Some(Self::serve(listener, self.state.clone()));
         *self.state.client.write().await = Self::build_client().map_err(std::io::Error::other)?;
         eprintln!(
-            "BiliMusic local media listener rebuilt on port {}",
+            "Vidless local media listener rebuilt on port {}",
             address.port()
         );
         if let Some(app) = &self.state.app {

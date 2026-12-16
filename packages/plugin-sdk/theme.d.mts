@@ -118,6 +118,7 @@ export const ICON_SLOTS = [
   'list-music',
   'list-ordered',
   'list-plus',
+  'list-shuffle',
   'list-tree',
   'list-video',
   'loader',

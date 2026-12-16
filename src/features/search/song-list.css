@@ -105,7 +105,7 @@
 .song-version-kind { padding: 2px 6px; border-radius: 5px; font-size: var(--text-10-5); white-space: nowrap; }
 .kind-original { color: color-mix(in srgb, var(--cyan) 85%, var(--ink)); background: color-mix(in srgb, var(--cyan) 13%, transparent); }
 .kind-live { color: color-mix(in srgb, var(--blue) 85%, var(--ink)); background: color-mix(in srgb, var(--blue) 12%, transparent); }
-.kind-cover, .kind-instrumental, .kind-unknown { color: var(--muted); background: var(--line); }
+.kind-cover, .kind-karaoke, .kind-instrumental, .kind-unknown { color: var(--muted); background: var(--line); }
 .kind-instructional { color: color-mix(in srgb, var(--coral) 78%, var(--ink)); background: color-mix(in srgb, var(--coral) 10%, transparent); }
 .song-version-name { overflow: hidden; color: var(--ink); font-size: var(--text-11-5); white-space: nowrap; text-overflow: ellipsis; }
 .song-version-by { color: var(--muted); font-size: var(--text-10-5); white-space: nowrap; }

@@ -1046,7 +1046,7 @@ async fn exchange_cloud(
         http.request(reqwest::Method::from_bytes(method.as_bytes()).unwrap(), url)
             .header(
                 "User-Agent",
-                concat!("BiliMusic/", env!("CARGO_PKG_VERSION")),
+                concat!("Vidless/", env!("CARGO_PKG_VERSION")),
             )
             .bearer_auth(&secret.password)
     };

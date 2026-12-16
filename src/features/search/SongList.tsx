@@ -44,6 +44,7 @@ import {getVideoParts} from '../../services/desktopApi'
 import {chooseTrackPlaylist} from '../library/trackActionStore'
 import {toTrack} from '../../services/collectionTrack'
 import {labelTrackWithSong} from '../../services/trackIdentity'
+import {pickVersionPart} from './versionPart'
 import {readCachedSearch, writeCachedSearch} from '../../services/searchCache'
 import {SongVersionList} from './SongVersionList'
 import {buildSingerPlaylist, useSingerPlaylist} from './singerPlaylist'
@@ -394,7 +395,7 @@ function SongRow({
         return
       }
       const detail = await getVideoParts(best.bvid)
-      const part = detail.parts[0]
+      const part = pickVersionPart(detail, song)
       if (!part) {
         setAddError('这个视频没有可播放的分段')
         return
@@ -580,7 +581,9 @@ function VersionSection({
         </div>
       )}
       <p className="song-versions-hint">
-        {kind === 'all' ? `共 ${group.versions.length} 个版本，按匹配度排列` : `共 ${shown.length} 个${versionKindLabel(kind as SongVersionKind)}版本`}
+        {kind === 'all'
+          ? `共 ${group.versions.length} 个版本，按与「${song.name}」的版本类型和时长匹配度排列，不是音质排行`
+          : `共 ${shown.length} 个${versionKindLabel(kind as SongVersionKind)}版本`}
       </p>
       <SongVersionList
         versions={shown}
@@ -609,7 +612,9 @@ function versionKindLabel(kind: SongVersionKind): string {
     case 'cover':
       return '翻唱'
     case 'instrumental':
-      return '演奏'
+      return '伴奏/演奏'
+    case 'karaoke':
+      return '卡拉OK'
     case 'instructional':
       return '教学'
     default:

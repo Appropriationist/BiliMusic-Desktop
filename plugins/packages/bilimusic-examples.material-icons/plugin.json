@@ -5,27 +5,70 @@
   "author": "bilimusic",
   "publisher": "bilimusic-examples",
   "category": "theme",
-  "keywords": ["图标", "外观", "Material"],
+  "keywords": [
+    "图标",
+    "外观",
+    "Material"
+  ],
   "repository": "https://github.com/licpp/BiliMusic-Desktop/tree/main/plugins/desktop/bilimusic-examples.material-icons",
   "supportUrl": "https://github.com/licpp/BiliMusic-Desktop/issues",
   "releases": [
     {
       "format": "bmplugin/1",
       "hostApiVersion": 1,
+      "version": "1.1.2",
+      "minAppVersion": "0.5.2",
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "ios",
+        "android",
+        "car",
+        "harmony"
+      ],
+      "permissions": [],
+      "changelog": [
+        "新增「打乱歌单」的列表混合图标，覆盖全部 152 个图标槽位。"
+      ]
+    },
+    {
+      "format": "bmplugin/1",
+      "hostApiVersion": 1,
       "version": "1.1.1",
       "minAppVersion": "0.5.2",
-      "platforms": ["macos", "windows", "linux", "ios", "android", "car", "harmony"],
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "ios",
+        "android",
+        "car",
+        "harmony"
+      ],
       "permissions": [],
-      "changelog": ["新增定位当前播放的双色准星图标，覆盖全部 151 个图标槽位。"]
+      "changelog": [
+        "新增定位当前播放的双色准星图标，覆盖全部 151 个图标槽位。"
+      ]
     },
     {
       "format": "bmplugin/1",
       "hostApiVersion": 1,
       "version": "1.1.0",
       "minAppVersion": "0.5.2",
-      "platforms": ["macos", "windows", "linux", "ios", "android", "car", "harmony"],
+      "platforms": [
+        "macos",
+        "windows",
+        "linux",
+        "ios",
+        "android",
+        "car",
+        "harmony"
+      ],
       "permissions": [],
-      "changelog": ["提供 150 个深浅模式自适应的语义图标，新增 8 枚关注 UP 主文件夹徽章和跟随系统图标。"]
+      "changelog": [
+        "提供 150 个深浅模式自适应的语义图标，新增 8 枚关注 UP 主文件夹徽章和跟随系统图标。"
+      ]
     }
   ]
 }

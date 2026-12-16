@@ -279,6 +279,37 @@ function themed(slot: IconSlot, fallback: LucideIcon) {
   return Icon
 }
 
+/**
+ * Reorder a playlist at random. Three song lines with crossing arrows say
+ * "shuffle the list", where the playback-mode Shuffle glyph has no list and
+ * dice suggest a roll rather than reordering these rows.
+ */
+const LucideListShuffle = forwardRef<SVGSVGElement, LucideProps>(({className, ...props}, ref) => (
+  <svg
+    ref={ref}
+    width={24}
+    height={24}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={['lucide', 'lucide-list-shuffle', className].filter(Boolean).join(' ')}
+    aria-hidden="true"
+    {...props}
+  >
+    <path d="M3 6.5h6" />
+    <path d="M3 12h3.8" />
+    <path d="M3 17.5h6" />
+    <path d="M11 6.5h1.2a3.2 3.2 0 0 1 2.7 1.3l4.1 5.9a3.2 3.2 0 0 0 2.7 1.3H22" />
+    <path d="M11 17.5h1.2a3.2 3.2 0 0 0 2.7-1.3l4.1-5.9a3.2 3.2 0 0 1 2.7-1.3H22" />
+    <path d="M19.9 4.8 22 6.5l-2.1 1.7" />
+    <path d="M19.9 15.8 22 17.5l-2.1 1.7" />
+  </svg>
+))
+LucideListShuffle.displayName = 'ListShuffle'
+
 export const Activity = themed('activity', LucideActivity)
 export const Album = themed('album', LucideAlbum)
 export const AlertCircle = themed('circle-alert', LucideAlertCircle)
@@ -350,6 +381,7 @@ export const ListFilter = themed('filter', LucideListFilter)
 export const ListMusic = themed('list-music', LucideListMusic)
 export const ListOrdered = themed('list-ordered', LucideListOrdered)
 export const ListPlus = themed('list-plus', LucideListPlus)
+export const ListShuffle = themed('list-shuffle', LucideListShuffle)
 export const ListTree = themed('list-tree', LucideListTree)
 export const ListVideo = themed('list-video', LucideListVideo)
 export const LoaderCircle = themed('loader', LucideLoaderCircle)

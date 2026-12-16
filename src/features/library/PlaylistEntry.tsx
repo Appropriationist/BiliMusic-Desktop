@@ -1,6 +1,7 @@
 import {useState, type ComponentProps} from 'react'
 import {useQueryClient} from '@tanstack/react-query'
-import {Album, ListChecks, FolderOpen, Heart, Link2, ListPlus, Pencil, Play, RefreshCw, ScanSearch, Trash2, Unlink2} from '../../shared/icons'
+import {accountQueryKey} from '../../services/queryKeys'
+import {Album, ListChecks, FolderOpen, Heart, Link2, ListPlus, ListShuffle, Pencil, Play, RefreshCw, ScanSearch, Trash2, Unlink2} from '../../shared/icons'
 import {accountEpoch} from '../../services/accountScope'
 import {commandErrorMessage, deletePlaylist, listPlaylistTracks, renamePlaylist, unlinkBiliFolder} from '../../services/desktopApi'
 import type {Playlist} from '../../domain/library'
@@ -11,6 +12,8 @@ import type {MenuPosition} from '../../shared/useRowContextMenu'
 import {usePlayerStore} from '../player/playerStore'
 import {ExtensionCommands} from '../plugins/Contributions'
 import {LibraryArtworkEntry} from './LibraryArtworkEntry'
+import {shufflePlaylistInPlace} from './playlistShuffleAction'
+import {canEditPlaylistTracks} from './playlistEditing'
 
 export function PlaylistMenu({
   playlist,
@@ -67,6 +70,13 @@ export function PlaylistMenu({
       const player = usePlayerStore.getState()
       if (queueNext) player.playNext(tracks)
       else await player.playAll(tracks)
+    })
+  const shuffle = () =>
+    run(async () => {
+      const epoch = accountEpoch()
+      const changed = await shufflePlaylistInPlace(playlist.id)
+      if (epoch !== accountEpoch()) return
+      if (changed) await Promise.all(['library', 'playlists', 'home-recent', 'list-preferences'].map(key => client.invalidateQueries({queryKey: accountQueryKey(key)})))
     })
   return (
     <>
@@ -150,6 +160,20 @@ export function PlaylistMenu({
                   <ListPlus size={16} />
                   下一首播放
                 </button>
+                {canEditPlaylistTracks(playlist) && (
+                  <button
+                    role="menuitem"
+                    disabled={busy || playlist.trackCount < 2}
+                    title="随机重排歌单中的歌曲顺序，不切换随机播放模式"
+                    onClick={() => {
+                      close()
+                      void shuffle()
+                    }}
+                  >
+                    <ListShuffle size={16} />
+                    打乱歌单
+                  </button>
+                )}
                 {onRematch && (
                   <button
                     role="menuitem"

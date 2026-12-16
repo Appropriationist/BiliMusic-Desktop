@@ -29,7 +29,7 @@ function run(cmd, args) {
   return result.stdout.trim()
 }
 try {
-  const app = join(temp, 'Payload', 'BiliMusic.app')
+  const app = join(temp, 'Payload', 'Vidless.app')
   await mkdir(join(temp, 'Payload'))
   await cp(join(appsRoot, apps[0]), app, {recursive: true})
   // A regenerated local Xcode project can copy the Rust static archive as a

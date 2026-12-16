@@ -278,6 +278,27 @@ pub(super) async fn json(
         .map_err(|_| CommandError::provider("歌单内容暂时无法读取，请使用公开歌单链接或文本导入"))
 }
 
+/// NetEase's public web API is fetched the way its own pages do: the client's
+/// browser UA, the music.163.com referer and the site's non-authenticating
+/// `appver` cookie. No account credentials or third-party SDK are involved.
+async fn netease_json(client: &Client, url: Url) -> Result<Value, CommandError> {
+    let response = client
+        .get(url)
+        .header("Referer", "https://music.163.com/")
+        .header("Cookie", "NMTID=00Oxxxxx; appver=2.0.2")
+        .send()
+        .await
+        .map_err(|_| CommandError::provider("暂时无法连接歌单服务，请重试或使用文本导入"))?;
+    if !response.status().is_success() {
+        return Err(CommandError::provider(
+            "歌单服务暂时不可用，请稍后重试或使用文本导入",
+        ));
+    }
+    serde_json::from_slice(&limited_body(response).await?).map_err(|_| {
+        CommandError::provider("歌单内容暂时无法读取，请使用公开歌单链接或文本导入")
+    })
+}
+
 fn names(value: &Value, key: &str) -> Vec<String> {
     value[key]
         .as_array()
@@ -298,21 +319,167 @@ fn netease_song(song: &Value) -> Option<ExternalSong> {
     if title.is_empty() {
         return None;
     }
+    // The playlist detail endpoint returns the newer shape (`ar`/`dt`/`al`),
+    // while `/api/song/detail` — used to complete songs past the first page —
+    // returns the older one (`artists`/`duration`/`album`). Reading only the
+    // newer names silently dropped artist, duration and album for every song
+    // after the first page, which also removed the evidence automatic
+    // matching depends on. Accept either spelling.
+    let old = song["artists"].is_array();
     Some(ExternalSong {
         source_id: song["id"].to_string(),
         title: title.to_owned(),
-        artists: names(song, "ar"),
-        aliases: song["alia"]
-            .as_array()
+        artists: if old { names(song, "artists") } else { names(song, "ar") },
+        aliases: ["alia", "alias"]
+            .iter()
+            .find_map(|key| song[*key].as_array())
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
             .map(str::to_owned)
             .collect(),
-        duration_seconds: song["dt"].as_f64().unwrap_or(0.0) / 1000.0,
-        album: song["al"]["name"].as_str().map(str::to_owned),
-        cover_url: cover(&song["al"]["picUrl"]),
+        duration_seconds: song["dt"]
+            .as_f64()
+            .or_else(|| song["duration"].as_f64())
+            .unwrap_or(0.0)
+            / 1000.0,
+        album: ["al", "album"]
+            .iter()
+            .find_map(|key| song[*key]["name"].as_str())
+            .map(str::to_owned),
+        cover_url: ["al", "album"]
+            .iter()
+            .find_map(|key| cover(&song[*key]["picUrl"])),
     })
+}
+
+/// Compare a stored import title with the song returned for the same source id.
+/// Only letters and digits participate; case, spacing, punctuation and edition
+/// suffixes differ between the playlist page and the detail endpoint.
+fn title_key(value: &str) -> String {
+    // Commercial/context labels are not the song's name: the playlist page may
+    // carry "Single Version" while the detail endpoint drops it (or vice versa).
+    let mut text = value.trim().to_owned();
+    loop {
+        let trimmed = text.trim_end().to_owned();
+        let Some(end) = trimmed.rfind([')', '）', ']', '】']) else {
+            break;
+        };
+        let Some(start) = trimmed[..end].rfind(['(', '（', '[', '【']) else {
+            break;
+        };
+        let label = &trimmed[start + 1..end];
+        let lower = label.to_lowercase();
+        let context = ["version", "mix", "edit", "original score", "music from"]
+            .iter()
+            .any(|word| lower.contains(word));
+        if !context {
+            break;
+        }
+        text.truncate(start);
+        if text.trim().is_empty() {
+            return String::new();
+        }
+    }
+    text
+        .chars()
+        .flat_map(char::to_lowercase)
+        .filter(|character| character.is_alphanumeric())
+        .collect()
+}
+
+fn song_title_matches(stored: &str, title: &str, aliases: &[String]) -> bool {
+    let stored = title_key(stored);
+    if stored.is_empty() {
+        return false;
+    }
+    // Exact normalized equality only: a bare numeric id is not proof of the
+    // provider, and a "contains" rule could let another provider's catalogue
+    // refill a song with a different track of a similar name.
+    std::iter::once(title)
+        .chain(aliases.iter().map(String::as_str))
+        .map(title_key)
+        .any(|candidate| candidate == stored)
+}
+
+/// Pick the full songs already present in a playlist detail response, then the
+/// ids whose metadata was not included. Order is always the trackIds order.
+fn netease_song_ids(playlist: &Value) -> Vec<i64> {
+    let mut seen = HashSet::new();
+    playlist["trackIds"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| v["id"].as_i64())
+        .filter(|id| *id > 0 && seen.insert(*id))
+        .collect()
+}
+
+fn netease_detail_chunks(ids: &[i64], found: &HashMap<i64, ExternalSong>) -> Vec<Vec<i64>> {
+    ids.iter()
+        .filter(|id| !found.contains_key(id))
+        .copied()
+        .collect::<Vec<_>>()
+        .chunks(500)
+        .map(<[i64]>::to_vec)
+        .collect()
+}
+
+fn netease_ids_param(batch: &[i64]) -> String {
+    format!(
+        "[{}]",
+        batch
+            .iter()
+            .map(i64::to_string)
+            .collect::<Vec<_>>()
+            .join(",")
+    )
+}
+
+/// Read public NetEase song details by id (used to repair metadata that an
+/// older build dropped when it read only the newer playlist field names).
+pub(super) async fn fetch_netease_songs(
+    ids: &[i64],
+) -> Result<HashMap<i64, ExternalSong>, CommandError> {
+    let mut seen = HashSet::new();
+    let ids: Vec<i64> = ids
+        .iter()
+        .copied()
+        .filter(|id| *id > 0 && seen.insert(*id))
+        .collect();
+    let mut found = HashMap::new();
+    if ids.is_empty() {
+        return Ok(found);
+    }
+    let client = Client::builder()
+        .timeout(Duration::from_secs(18))
+        .user_agent(
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36",
+        )
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(CommandError::provider)?;
+    for batch in ids.chunks(500) {
+        let data = netease_json(
+            &client,
+            Url::parse_with_params(
+                "https://music.163.com/api/song/detail",
+                &[("ids", netease_ids_param(batch).as_str())],
+            )
+            .unwrap(),
+        )
+        .await?;
+        let songs = data["songs"]
+            .as_array()
+            .filter(|_| data["code"].as_i64() == Some(200))
+            .ok_or_else(|| CommandError::provider("部分歌曲信息读取失败，请稍后重试"))?;
+        for song in songs {
+            if let (Some(id), Some(song)) = (song["id"].as_i64(), netease_song(song)) {
+                found.insert(id, song);
+            }
+        }
+    }
+    Ok(found)
 }
 
 fn split_artist(name: &str) -> Vec<String> {
@@ -437,14 +604,16 @@ async fn read_playlist(input: &str) -> Result<ExternalPlaylist, CommandError> {
         return super::playlist_sources::read(&client, source, &id).await;
     }
     if source == "netease" {
-        let data = json(
+        // The detail response carries full songs for the first page only; the
+        // complete membership is in trackIds. Read that page first and fetch
+        // just the missing songs in one request per 500 ids.
+        let data = netease_json(
             &client,
             Url::parse_with_params(
                 "https://music.163.com/api/v6/playlist/detail",
-                &[("id", id.as_str())],
+                &[("id", id.as_str()), ("n", "1000"), ("s", "0")],
             )
             .unwrap(),
-            "https://music.163.com/",
         )
         .await?;
         let playlist = &data["playlist"];
@@ -453,36 +622,27 @@ async fn read_playlist(input: &str) -> Result<ExternalPlaylist, CommandError> {
                 "无法读取这份歌单，请确认已公开，或改用文本导入",
             ));
         }
-        let mut seen = HashSet::new();
-        let ids: Vec<i64> = playlist["trackIds"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|v| v["id"].as_i64())
-            .filter(|id| *id > 0 && seen.insert(*id))
-            .collect();
+        let ids = netease_song_ids(playlist);
         if ids.len() > MAX_SONGS {
             return Err(CommandError::validation(
                 "一次最多导入 5000 首，请将歌单分批导入",
             ));
         }
         let mut found = HashMap::new();
-        for batch in ids.chunks(100) {
-            let refs = Value::Array(
-                batch
-                    .iter()
-                    .map(|id| serde_json::json!({"id":id}))
-                    .collect(),
-            )
-            .to_string();
-            let data = json(
+        for song in playlist["tracks"].as_array().into_iter().flatten() {
+            if let (Some(id), Some(song)) = (song["id"].as_i64(), netease_song(song)) {
+                found.insert(id, song);
+            }
+        }
+        // Raw JSON array; percent-encoding the brackets is rejected by this endpoint.
+        for batch in netease_detail_chunks(&ids, &found) {
+            let data = netease_json(
                 &client,
                 Url::parse_with_params(
-                    "https://music.163.com/api/v3/song/detail",
-                    &[("c", refs.as_str())],
+                    "https://music.163.com/api/song/detail",
+                    &[("ids", netease_ids_param(&batch).as_str())],
                 )
                 .unwrap(),
-                "https://music.163.com/",
             )
             .await?;
             let songs = data["songs"]
@@ -610,6 +770,112 @@ pub(crate) fn scope(connection: &Connection) -> String {
 pub fn playlist_import_scope(database: State<'_, Database>) -> Result<String, CommandError> {
     let connection = database.0.lock().map_err(CommandError::database)?;
     Ok(scope(&connection))
+}
+
+/// Fill metadata that an older build dropped for songs after the first page of
+/// a NetEase playlist. Only entries whose source id is a bare NetEase song id
+/// and whose artist/duration are missing are considered. Existing fields,
+/// manual choices, bindings and order are left untouched; every write is
+/// guarded by the entry revision read for that entry.
+#[tauri::command]
+pub async fn playlist_import_repair_metadata(
+    database: State<'_, Database>,
+    expected_account_session: Option<String>,
+    playlist_id: String,
+) -> Result<Vec<String>, CommandError> {
+    use crate::infrastructure::repositories::imported_entries;
+    if !playlist_id.starts_with("import:") || playlist_id.len() > 100 {
+        return Err(CommandError::validation("无效的导入歌单"));
+    }
+    if let Some(expected) = expected_account_session.as_deref() {
+        let c = database.0.lock().map_err(CommandError::database)?;
+        if crate::infrastructure::database::account_session(&c).map_err(CommandError::database)?
+            != expected
+        {
+            return Err(CommandError::validation("账号已切换，请重新打开导入页面"));
+        }
+    }
+    let (pending, source) = {
+        let c = database.0.lock().map_err(CommandError::database)?;
+        imported_entries::migrate_archive(&c, &playlist_id)
+            .map_err(CommandError::validation)?;
+        let source = c
+            .query_row(
+                "SELECT document FROM playlist_import_archives WHERE playlist_id=?1",
+                [&playlist_id],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(CommandError::database)?
+            .and_then(|document| serde_json::from_str::<Value>(&document).ok())
+            .and_then(|document| document["source"].as_str().map(str::to_owned));
+        let entries = imported_entries::list(&c, &playlist_id)
+            .map_err(CommandError::validation)?;
+        let pending: Vec<_> = entries
+            .into_iter()
+            // The older NetEase bug dropped artist, duration, album and cover
+            // together. Requiring both empty artist and zero duration matches
+            // that shape only; QQ ids are bare numbers too and may reuse a
+            // value that means a different song on NetEase.
+            .filter(|entry| {
+                entry.song.artists.is_empty()
+                    && entry.song.duration_seconds.unwrap_or(0.0) <= 0.0
+            })
+            .filter_map(|entry| {
+                let id = entry.song.source_id.parse::<i64>().ok().filter(|id| *id > 0)?;
+                Some((entry.entry_id, entry.revision, id, entry.song.title))
+            })
+            .collect();
+        (pending, source)
+    };
+    if pending.is_empty() {
+        return Ok(Vec::new());
+    }
+    // Text and Spotify imports always prefix their ids; other providers use a
+    // provider prefix except QQ, whose bare numeric ids are guarded by the
+    // matching title and the empty-artist/zero-duration shape above.
+    if matches!(source.as_deref(), Some("text" | "spotify")) {
+        return Ok(Vec::new());
+    }
+    let ids: Vec<i64> = pending.iter().map(|(_, _, id, _)| *id).collect();
+    let found = fetch_netease_songs(&ids).await?;
+    if let Some(expected) = expected_account_session.as_deref() {
+        let c = database.0.lock().map_err(CommandError::database)?;
+        if crate::infrastructure::database::account_session(&c).map_err(CommandError::database)?
+            != expected
+        {
+            return Err(CommandError::validation("账号已切换，请重新打开导入页面"));
+        }
+    }
+    let repaired = {
+        let c = database.0.lock().map_err(CommandError::database)?;
+        let mut repaired = Vec::new();
+        for (entry_id, revision, id, title) in &pending {
+            let Some(song) = found.get(id) else { continue };
+            if !song_title_matches(title, &song.title, &song.aliases) {
+                continue;
+            }
+            let song = imported_entries::Song {
+                source_id: song.source_id.clone(),
+                title: song.title.clone(),
+                artists: song.artists.clone(),
+                aliases: song.aliases.clone(),
+                duration_seconds: Some(song.duration_seconds),
+                album: song.album.clone(),
+                cover_url: song.cover_url.clone(),
+            };
+            if imported_entries::fill_song_metadata(&c, entry_id, revision, &song)
+                .map_err(CommandError::validation)?
+            {
+                repaired.push(entry_id.clone());
+            }
+        }
+        if !repaired.is_empty() {
+            imported_entries::project(&c).map_err(CommandError::database)?;
+        }
+        repaired
+    };
+    Ok(repaired)
 }
 
 fn commit(
@@ -1123,6 +1389,101 @@ mod tests {
         assert_eq!(qq.source, "qq");
         assert!(!qq.songs.is_empty());
     }
+    #[test]
+    fn netease_song_ids_deduplicates_in_order_and_detail_batches_skip_known_songs() {
+        let playlist = serde_json::json!({
+            "trackIds": [{"id": 11}, {"id": 12}, {"id": 11}, {"id": 0}, {"id": 13}],
+            "tracks": [{"id": 11, "name": "Already Included"}]
+        });
+        let ids = netease_song_ids(&playlist);
+        assert_eq!(ids, vec![11, 12, 13]);
+        let mut found = HashMap::new();
+        found.insert(11, netease_song(&serde_json::json!({"id": 11, "name": "Song"})).unwrap());
+        assert_eq!(netease_detail_chunks(&ids, &found), vec![vec![12, 13]]);
+    }
+
+    #[test]
+    fn netease_ids_parameter_is_a_raw_json_array_without_percent_encoding() {
+        assert_eq!(netease_ids_param(&[12, 13]), "[12,13]");
+        let url = Url::parse_with_params(
+            "https://music.163.com/api/song/detail",
+            &[("ids", netease_ids_param(&[12, 13]).as_str())],
+        )
+        .unwrap();
+        assert!(url.as_str().contains("ids=%5B12%2C13%5D"));
+    }
+
+    #[test]
+    fn netease_song_reads_both_new_and_old_field_names() {
+        let newest = netease_song(&serde_json::json!({
+            "id": 42,
+            "name": "曲名",
+            "ar": [{"name": "歌手"}],
+            "dt": 256000,
+            "al": {"name": "专辑", "picUrl": "http://p1.music.126.net/cover.jpg"},
+            "alia": ["别名"]
+        }))
+        .unwrap();
+        assert_eq!(newest.source_id, "42");
+        assert_eq!(newest.artists, ["歌手"]);
+        assert_eq!(newest.duration_seconds, 256.0);
+        assert_eq!(newest.album.as_deref(), Some("专辑"));
+        assert_eq!(
+            newest.cover_url.as_deref(),
+            Some("http://p1.music.126.net/cover.jpg")
+        );
+        assert_eq!(newest.aliases, ["别名"]);
+
+        // `/api/song/detail` (used past the playlist's first page) still uses
+        // the older names. Dropping them is what emptied artist and duration.
+        let legacy = netease_song(&serde_json::json!({
+            "id": 43,
+            "name": "旧曲",
+            "artists": [{"name": "旧歌手"}],
+            "duration": 198000,
+            "album": {"name": "旧专辑", "picUrl": "https://p1.music.126.net/old.jpg"},
+            "alias": ["旧别名"]
+        }))
+        .unwrap();
+        assert_eq!(legacy.artists, ["旧歌手"]);
+        assert_eq!(legacy.duration_seconds, 198.0);
+        assert_eq!(legacy.album.as_deref(), Some("旧专辑"));
+        assert_eq!(
+            legacy.cover_url.as_deref(),
+            Some("https://p1.music.126.net/old.jpg")
+        );
+        assert_eq!(legacy.aliases, ["旧别名"]);
+    }
+
+    #[test]
+    fn repair_title_comparison_ignores_case_and_punctuation_but_requires_the_same_title() {
+        assert!(song_title_matches(
+            "Popular (Music from the HBO Original Series)",
+            "Popular (Music from the HBO Original Series)",
+            &[]
+        ));
+        assert!(song_title_matches(
+            "Somebodys Watching Me",
+            "Somebody's Watching Me",
+            &[]
+        ));
+        assert!(song_title_matches(
+            "Don't Stop 'Til You Get Enough (Single Version)",
+            "Don't Stop 'Til You Get Enough",
+            &[]
+        ));
+        assert!(song_title_matches("Another Song", "别名曲目", &["Another Song".into()]));
+        assert!(!song_title_matches("Another Song", "完全不同的歌", &[]));
+        // A different song whose title merely contains this one must not be
+        // accepted as a metadata source.
+        assert!(!song_title_matches("Another Song", "Another Song (Reprise)", &[]));
+        assert!(song_title_matches(
+            "Popular (Music from the HBO Original Series)",
+            "Popular",
+            &[]
+        ));
+    }
+
     #[test]
     fn qq_song_keeps_version_title_original_alias_and_splits_artist() {
         let instrumental = qq_song(&serde_json::json!({

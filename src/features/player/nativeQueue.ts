@@ -4,6 +4,7 @@ import type {PlayNextEntry} from '../../domain/playNext'
 import type {Track} from '../../domain/track'
 import type {ResumeThreshold} from './resumePolicy'
 import {sourceTrack} from '../../domain/importedPresentation'
+import {isPendingImportTrack} from '../../domain/importedPending'
 
 let version = 0
 const owner = `${Date.now()}-${Math.random().toString(36).slice(2)}`
@@ -12,9 +13,12 @@ export async function nativeQueueEnvelope(tracks: Track[], repeatMode: string, s
     currentVersion = ++version
   const accountSession = await invoke<string>('account_session')
   if (epoch !== accountEpoch()) throw new Error('ACCOUNT_SESSION_EXPIRED')
+  // An unbound imported row has no playable video source yet; the JS player
+  // resolves it on first play. Do not hand an empty BVID/CID to native engines.
+  const playable = tracks.filter(track => !isPendingImportTrack(track))
   return {
-    tracks: tracks.map(sourceTrack),
-    entryOrder: source?.entryOrder ?? tracks.map(t => t.id),
+    tracks: playable.map(sourceTrack),
+    entryOrder: source?.entryOrder ?? playable.map(t => t.id),
     entryOrigins: source?.entryOrigins ?? {},
     ...(source?.playNextEntries?.length ? {playNextEntries: source.playNextEntries} : {}),
     repeatMode,

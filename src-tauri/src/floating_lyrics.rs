@@ -348,7 +348,7 @@ pub async fn floating_lyrics_enable(window: WebviewWindow, enabled: bool) -> Res
         LYRICS,
         WebviewUrl::App("index.html?window=lyrics".into()),
     )
-    .title("BiliMusic 悬浮歌词")
+    .title("Vidless 悬浮歌词")
     .inner_size(720.0, 176.0)
     .min_inner_size(320.0, 176.0)
     .decorations(false)

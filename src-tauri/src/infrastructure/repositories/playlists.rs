@@ -86,6 +86,22 @@ impl PlaylistRepository {
     ) -> rusqlite::Result<PlaylistRecord> {
         let mut playlist = Self::map_row(row)?;
         let cover: Option<String> = row.get(6)?;
+        if playlist.id.starts_with("import:") {
+            // Imported rows exist before they have a playable video. They are
+            // members of the playlist straight away, so count and illustrate
+            // them from their source metadata until they bind.
+            let entries = imported_entries::list(connection, &playlist.id)
+                .map_err(rusqlite::Error::InvalidParameterName)?;
+            playlist.track_count += entries.iter().filter(|e| e.track_id.is_none()).count() as i64;
+            if cover.as_deref().is_none_or(str::is_empty) {
+                // The lowest source slot with cover art, mirroring the source order.
+                let mut unbound: Vec<_> = entries.iter().filter(|e| e.track_id.is_none()).collect();
+                unbound.sort_by(|a, b| a.order.cmp(&b.order).then(a.entry_id.cmp(&b.entry_id)));
+                playlist.cover_url = unbound
+                    .into_iter()
+                    .find_map(|e| e.song.cover_url.clone().filter(|url| !url.is_empty()));
+            }
+        }
         if playlist.id.starts_with("import:")
             && cover.as_deref().is_none_or(str::is_empty)
             && let Some(order) = playlist_order::positions(connection, &playlist.id)?

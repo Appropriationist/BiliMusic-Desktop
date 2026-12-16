@@ -1,4 +1,4 @@
-﻿#[cfg(target_os = "android")]
+#[cfg(target_os = "android")]
 mod android_playback;
 #[cfg(desktop)]
 mod desktop_media;
@@ -224,11 +224,13 @@ pub fn run() {
             interface::playlist_import::playlist_import_scope,
             interface::playlist_import::playlist_import_archive,
             interface::playlist_import::playlist_import_commit,
+            interface::playlist_import::playlist_import_repair_metadata,
             interface::imported_entries::playlist_import_entries,
             interface::imported_entries::playlist_import_contexts,
             interface::imported_entries::playlist_import_seed,
             interface::imported_entries::playlist_import_bind,
             interface::imported_entries::playlist_import_remove_missing,
+            interface::imported_entries::playlist_import_order,
             interface::batch_matching::batch_match_snapshot,
             interface::batch_matching::batch_match_commit_v2,
             interface::batch_matching::batch_match_commit,
@@ -542,7 +544,7 @@ pub fn run() {
             let _ = (window, event);
         })
         .build(tauri::generate_context!())
-        .expect("failed to build BiliMusic")
+        .expect("failed to build Vidless")
         .run(|app, event| {
             #[cfg(any(desktop, target_os = "ios", target_os = "android", target_env = "ohos"))]
             if matches!(event, tauri::RunEvent::Resumed)

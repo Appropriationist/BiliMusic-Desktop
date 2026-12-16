@@ -1,4 +1,4 @@
-﻿//! The tray panel: a menu that appears above the tray icon on right click.
+//! The tray panel: a menu that appears above the tray icon on right click.
 //!
 //! # How the size is decided
 //!
@@ -128,7 +128,7 @@ pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
     let toggle = MenuItem::with_id(app, "tray-toggle", "播放", true, None::<&str>)?;
     let previous = MenuItem::with_id(app, "tray-previous", "上一首", true, None::<&str>)?;
     let next = MenuItem::with_id(app, "tray-next", "下一首", true, None::<&str>)?;
-    let show = MenuItem::with_id(app, "tray-show", "打开 BiliMusic", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "tray-show", "打开 Vidless", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "tray-quit", "退出应用", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&track, &toggle, &previous, &next, &show, &quit])?;
 
@@ -145,7 +145,7 @@ pub fn initialize(app: &AppHandle) -> tauri::Result<()> {
 
 
     let mut tray = TrayIconBuilder::with_id("bilimusic")
-        .tooltip("BiliMusic")
+        .tooltip("Vidless")
         .show_menu_on_left_click(!panel_available)
         .on_menu_event(|app, event| {
             let action = match event.id.as_ref() {
@@ -351,7 +351,7 @@ fn create_panel(app: &AppHandle) -> tauri::Result<()> {
     use tauri::{WebviewUrl, WebviewWindowBuilder, WindowEvent};
     let window =
         WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html?window=tray".into()))
-            .title("BiliMusic")
+            .title("Vidless")
             .decorations(false)
             /*
               Opaque.

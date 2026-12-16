@@ -43,6 +43,20 @@ export async function loadImportedEntries(playlistId: string): Promise<ImportedE
   current(epoch)
   return snapshot
 }
+
+/**
+ * Fill metadata that an older build dropped when importing NetEase songs past
+ * the first page. Idempotent and revision-guarded on the native side: it only
+ * fills empty fields and never replaces a user's binding or edits.
+ */
+export async function repairImportedMetadata(playlistId: string): Promise<string[]> {
+  if (!inDesktopShell) return []
+  const epoch = accountEpoch()
+  const expectedAccountSession = await importAccountSession()
+  const repaired = await invoke<string[]>('playlist_import_repair_metadata', {playlistId, expectedAccountSession})
+  current(epoch)
+  return repaired
+}
 export async function seedImportedEntries(playlistId: string, name: string, source: string, rows: {order: number; song: ImportSong}[], session?: string): Promise<ImportedEntriesSnapshot> {
   const epoch = accountEpoch(),
     expectedSession = session || (await importAccountSession())

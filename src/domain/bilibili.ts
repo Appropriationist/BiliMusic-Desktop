@@ -1,4 +1,4 @@
-﻿const bvidPattern = /^BV[0-9a-z]{8,14}$/i
+const bvidPattern = /^BV[0-9a-z]{8,14}$/i
 
 /** A web link that opens the exact part of a Bilibili video. */
 export function bilibiliVideoLink(video: {bvid: string; page?: number}): string | undefined {
@@ -22,7 +22,7 @@ export type BiliScoredSearchItem = BiliSearchItem & {score: number; passed: bool
 export type BiliScoredSearchPage = {items: BiliScoredSearchItem[]; page: number; pageSize: number; total: number; best: number | null}
 
 /** What kind of recording a version is. Ordered from most to least wanted. */
-export type SongVersionKind = 'original' | 'live' | 'cover' | 'instrumental' | 'instructional' | 'unknown'
+export type SongVersionKind = 'original' | 'live' | 'cover' | 'instrumental' | 'karaoke' | 'instructional' | 'unknown'
 
 /** One playable version of a song. */
 export type SongVersion = {

@@ -10,7 +10,7 @@ import {useDownloadedTrackIds} from '../downloads/useDownloadedTrackIds'
 import {accountEpoch} from '../../services/accountScope'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Heart, Library, ListPlus, Play, Search} from '../../shared/icons'
-import {useEffect, useMemo, useRef, useState} from 'react'
+import {useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react'
 import type {Track} from '../../domain/track'
 import {commandErrorMessage, FAVORITES_PLAYLIST_ID, listLibraryTracks, listPlaylistTracks, listRecentTracks, removeTracksFromPlaylist, reorderPlaylist, toggleStoredFavorite} from '../../services/desktopApi'
 import {createPortal} from 'react-dom'
@@ -39,6 +39,8 @@ import {BatchTrackActions, useTrackSelection} from './useTrackSelection'
 import {useMarqueeSelection} from './useMarqueeSelection'
 import './library.css'
 import {useImportedPlaylist} from './useImportedPlaylist'
+import {isPendingImportTrack} from '../../domain/importedPending'
+import {importResolutionFailure, importResolutionVersion, subscribeImportResolutionFailures} from '../player/importResolutionState'
 import {HistoryDeleteDialog} from './HistoryDeleteDialog'
 import {ReplacementDialog} from './ReplacementDialog'
 import {PlaylistDuplicateReview, usePlaylistDuplicateNotice} from './PlaylistDuplicates'
@@ -102,6 +104,7 @@ export function LibraryView({
   const trackRows = useListDataDuringNavigation(tracks.data, recent ? 'recent' : playlist?.id)
   const loadingTracks = tracks.isLoading || Boolean(tracks.data && !trackRows)
   const imported = useImportedPlaylist(playlist)
+  useSyncExternalStore(subscribeImportResolutionFailures, importResolutionVersion, importResolutionVersion)
   const [replacement, setReplacement] = useState<ImportedEntry>()
   const [replaceTrack, setReplaceTrack] = useState<Track>()
   const currentId = usePlayerStore(state => state.current?.id)
@@ -422,9 +425,11 @@ export function LibraryView({
             )}
             {rendered.rows.map((source, index) => {
               const track = favoriteOverrides[source.id] === undefined ? source : {...source, liked: favoriteOverrides[source.id]}
-              const unavailable = offlineUnavailable(track, offline)
-              const entry = imported.byTrack.get(track.id)
+              const pending = isPendingImportTrack(track)
+              const entry = imported.byTrack.get(track.id) ?? (pending ? track.importedEntry : undefined)
+              const unavailable = offlineUnavailable(track, offline) && !pending
               const originalSong = track.titleOverridden ? undefined : entry?.song
+              const pendingNotice = pending ? (importResolutionFailure(entry!.entryId) || entry?.message || '播放时自动匹配视频') : undefined
               const rowActions = editable ? {replaceVideo: () => (entry ? setReplacement(entry) : setReplaceTrack(track))} : undefined
               return (
                 <article
@@ -433,6 +438,7 @@ export function LibraryView({
                   data-track-id={track.id}
                   data-offline-unavailable={unavailable || undefined}
                   data-import-entry={entry?.entryId}
+                  data-pending-import={pending || undefined}
                   data-current-row={currentId === track.id ? track.id : undefined}
                   key={track.id}
                   onDoubleClick={event => {
@@ -499,31 +505,23 @@ export function LibraryView({
                       {originalSong ? originalSong.artists.join(' / ') || '歌手未知' : trackSubtitle(track)}
                       {originalSong?.album || track.album ? ` · ${originalSong?.album || track.album}` : ''}
                     </small>
+                    {pending && <em className="import-pending-hint">{pendingNotice}</em>}
                   </div>
                   <span className="library-duration">{formatTrackDuration(track.durationSeconds)}</span>
                   {!selection.selecting && (
                     <div className="library-track-actions">
                       {/*
-                        A matched-but-unverified import.
-
-                        An automatic match is the app's guess: it picked an upload
-                        because the title, artist and duration lined up, and most of
-                        the time that is right. When it is wrong the row still looks
-                        normal — nothing tells the user, and the only way to fix it is
-                        to know that 「更换视频」 hides behind the ellipsis.
-
-                        This says so in one icon and opens the replacement dialog
-                        directly, skipping the menu step. Shown only for imports
-                        matched automatically: a manual choice is the user's own and
-                        does not need questioning, and a non-import track was picked by
-                        hand in the first place.
+                        Every row that can change its video keeps this shortcut.
+                        It opens the replacement dialog directly; the result of an
+                        automatic match can be checked again after a manual choice
+                        without hunting inside the ellipsis menu.
                       */}
-                      {entry?.mode === 'automatic' && (
+                      {entry && editable && (
                         <button
                           className="icon-action import-unverified"
                           onClick={() => setReplacement(entry)}
-                          title="核对匹配的版本"
-                          aria-label={`核对「${playlistTrackTitle(track, entry?.song)}」的匹配版本`}
+                          title="更换视频"
+                          aria-label={`更换「${playlistTrackTitle(track, entry?.song)}」的视频`}
                         >
                           <Search size={17} />
                         </button>

@@ -14,6 +14,7 @@ const installers = {
   automaticLyrics: 'startAutomaticLyrics',
   listeningStatistics: 'startListeningStatistics',
   preloadNextTrack: 'startPreloadingNextTrack',
+  importedPrefetchRuntime: 'startImportedBackgroundMatching',
   creatorQueue: 'startCreatorQueue',
   floatingLyricsRuntime: 'startFloatingLyrics'
 }

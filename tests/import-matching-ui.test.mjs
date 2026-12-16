@@ -25,7 +25,7 @@ const result = await build({
         const mocks = {
           playerStore: `export const updatePlaybackFavorites=()=>{};export const playbackIntent=()=>0;export const usePlayerStore=fn=>fn({current:null});usePlayerStore.getState=()=>({});`,
           playlistImport: `export const usePlaylistImport=fn=>fn({job:globalThis.importUiJob||null});export const pausePlaylistImport=()=>{};export const retryMissingImportedPlaylist=async()=>{};export const searchReplacementVideos=async()=>({items:[],page:1,pageSize:20,total:0});export const resolveReplacementVideo=async()=>[];`,
-          importedEntries: `export const loadImportedEntries=async()=>({session:'test',entries:[]});export const replaceImportedEntry=async()=>({session:'test',entries:[]});export const removeUnmatchedImportedEntry=async()=>({session:'test',entries:[]});`,
+          importedEntries: `export const loadImportedEntries=async()=>({session:'test',entries:[]});export const replaceImportedEntry=async()=>({session:'test',entries:[]});export const removeUnmatchedImportedEntry=async()=>({session:'test',entries:[]});export const repairImportedMetadata=async()=>[];`,
           useCompactLayout: `export const useCompactLayout=()=>false`,
           useLocateCurrentRow: `export const useLocateCurrentRow=()=>{}`,
           sourceTitles: `export const hydrateSourceTitles=async()=>{}`,
@@ -70,6 +70,17 @@ test('both editable playlist entries expose replacement while retaining catalog 
   assert.equal(track.title, 'VIDEO_RAW_TITLE')
   assert.equal(track.artist, 'VIDEO_RAW_ARTIST')
   assert.equal(track.coverUrl, 'https://example.test/raw.jpg')
+})
+
+test('a manually replaced import keeps the row magnifier so it can be searched again', () => {
+  const manual = {...saved, entryId: 'row-manual', mode: 'manual'}
+  const html = render(LibraryView, {playlist, onRematchImported() {}}, [manual, missing])
+  assert.equal((html.match(/class="icon-action import-unverified"/g) || []).length, 1)
+  assert.ok(html.includes('aria-label="更换「SOURCE_SONG」的视频"'))
+  // A plain catalog row with no imported entry has nothing to replace.
+  const plain = render(LibraryView, {playlist, onRematchImported() {}}, [])
+  const ordinaryRow = plain.slice(plain.indexOf('data-track-id="bilibili:BV1GJ411x7h8:2"'))
+  assert.equal(ordinaryRow.slice(0, ordinaryRow.indexOf('</article>')).includes('import-unverified'), false)
 })
 test('Bilibili copies can replace a video while completion still requires import provenance', () => {
   const html = render(LibraryView, {playlist, onRematchImported() {}}, [])

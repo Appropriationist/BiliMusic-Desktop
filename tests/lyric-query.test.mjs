@@ -62,3 +62,20 @@ test('展示标签可清理，歌名、英文名称和版本信息不能误删',
 test('song names starting with 听 remain intact', () => {
   for (const title of ['听海', '听妈妈的话', '听说爱情回来过']) assert.equal(firstSongQuery({title}).title, title)
 })
+
+test('连字符没有空格的“歌名-歌手”标题不把推荐语当成歌手', () => {
+  // 实际上报的标题：如果按原样搜索，歌手会变成“谭维维  你给我一个人唱歌”。
+  assert.deepEqual(firstSongQuery({title: '【4K Hi-Res】如果有来生-谭维维  你给我一个人唱歌', artist: '谭维维'}), {title: '如果有来生', artist: '谭维维'})
+  assert.deepEqual(firstSongQuery({title: '如果有来生-谭维维  你给我一个人唱歌'}), {title: '如果有来生', artist: '谭维维'})
+  assert.deepEqual(songQueries({title: '如果有来生-谭维维  你给我一个人唱歌'}), [
+    {title: '如果有来生', artist: '谭维维'},
+    {title: '谭维维', artist: '如果有来生'}
+  ])
+  // 现场版信息留在歌名上，而不是成为歌手名的一部分。
+  assert.deepEqual(firstSongQuery({title: '如果有来生-谭维维（现场版）  你给我一个人唱歌', artist: '谭维维'}), {title: '如果有来生 (Live)', artist: '谭维维'})
+  assert.deepEqual(firstSongQuery({title: '如果有来生(Live)-谭维维  你给我一个人唱歌', artist: '谭维维'}), {title: '如果有来生(Live)', artist: '谭维维'})
+  // 英文歌名里的双空格不是字幕分隔。
+  assert.deepEqual(firstSongQuery({title: 'Hello  Goodbye-王菲', artist: '王菲'}), {title: 'Hello  Goodbye', artist: '王菲'})
+  // 已有歌手与标题中的一方对不上时，保持原标题，不做猜测。
+  assert.deepEqual(firstSongQuery({title: '如果有来生-谭维维  你给我一个人唱歌', artist: '其他'}), {title: '如果有来生-谭维维  你给我一个人唱歌', artist: '其他'})
+})

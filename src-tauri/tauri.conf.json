@@ -1,7 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Vidless",
-  "version": "0.0.1",
+  "mainBinaryName": "vidless-desktop",
+  "version": "0.1.0",
   "identifier": "app.vidless.desktop",
   "plugins": {
     "updater": {
@@ -18,7 +19,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "BiliMusic",
+        "title": "Vidless",
         "width": 1440,
         "height": 900,
         "minWidth": 672,

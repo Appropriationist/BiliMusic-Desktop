@@ -509,3 +509,110 @@ test('来自原生层的限流保留 Retry-After，等待期间不会自动或�
     t.mock.timers.reset()
   }
 })
+
+function installedMemoryIndexedDb(seed = {}) {
+  const data = new Map(Object.entries(seed))
+  const request = read => {
+    const req = {result: undefined, onsuccess: null, onerror: null, onupgradeneeded: null}
+    queueMicrotask(() => {
+      req.result = read()
+      req.onsuccess?.()
+    })
+    return req
+  }
+  const store = {
+    get: key => request(() => data.get(key)),
+    put(value, key) {
+      data.set(key, structuredClone(value))
+    }
+  }
+  const db = {
+    createObjectStore() {},
+    objectStore() {
+      return store
+    },
+    transaction() {
+      const tx = {objectStore: () => store}
+      setTimeout(() => tx.oncomplete?.(), 0)
+      return tx
+    },
+    close() {}
+  }
+  return {
+    data,
+    indexedDB: {
+      open: () => {
+        const req = {result: undefined, onsuccess: null, onerror: null, onupgradeneeded: null}
+        queueMicrotask(() => {
+          req.result = db
+          req.onupgradeneeded?.()
+          req.onsuccess?.()
+        })
+        return req
+      }
+    }
+  }
+}
+
+test('已完成并保存的导入在重新打开或重启后不恢复为当前进度', async () => {
+  await reset()
+  const done = {
+    id: 'done-job',
+    scope: 'profile-A',
+    playlistId: 'import:done',
+    name: '已完成的歌单',
+    source: 'text',
+    state: 'done',
+    message: '导入完成',
+    retries: 0,
+    rows: [{order: 0, song: source, status: 'saved'}]
+  }
+  const fake = installedMemoryIndexedDb({'profile-A': done})
+  const previousWindowDb = window.indexedDB
+  const previousGlobalDb = globalThis.indexedDB
+  window.indexedDB = fake.indexedDB
+  globalThis.indexedDB = fake.indexedDB
+  try {
+    api.usePlaylistImport.setState({scope: '', job: null})
+    await api.bootPlaylistImport()
+    assert.equal(api.usePlaylistImport.getState().job, null)
+    assert.equal(api.usePlaylistImport.getState().scope, 'profile-A')
+  } finally {
+    if (previousWindowDb === undefined) delete window.indexedDB
+    else window.indexedDB = previousWindowDb
+    if (previousGlobalDb === undefined) delete globalThis.indexedDB
+    else globalThis.indexedDB = previousGlobalDb
+  }
+})
+
+test('中断的导入仍从持久化任务恢复，已完成任务则让位给下一次导入', async () => {
+  await reset()
+  const paused = {
+    id: 'paused-job',
+    scope: 'profile-A',
+    playlistId: 'import:paused',
+    name: '中断的歌单',
+    source: 'text',
+    state: 'matching',
+    message: '',
+    retries: 0,
+    rows: [{order: 0, song: source, status: 'pending'}]
+  }
+  const fake = installedMemoryIndexedDb({'profile-A': paused})
+  const previousWindowDb = window.indexedDB
+  const previousGlobalDb = globalThis.indexedDB
+  window.indexedDB = fake.indexedDB
+  globalThis.indexedDB = fake.indexedDB
+  try {
+    api.usePlaylistImport.setState({scope: '', job: null})
+    await api.bootPlaylistImport()
+    const restored = api.usePlaylistImport.getState().job
+    assert.equal(restored.id, 'paused-job')
+    assert.equal(restored.state, 'paused')
+  } finally {
+    if (previousWindowDb === undefined) delete window.indexedDB
+    else window.indexedDB = previousWindowDb
+    if (previousGlobalDb === undefined) delete globalThis.indexedDB
+    else globalThis.indexedDB = previousGlobalDb
+  }
+})

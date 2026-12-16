@@ -43,6 +43,7 @@ const scope = {
     return {invalidateQueries: async () => {}}
   },
   videoDescriptionBvid: () => track.source.bvid,
+  isPendingImportTrack: value => value.id.startsWith('entry:'),
   FAVORITES_PLAYLIST_ID: 'system:favorites',
   useTrackActions: Object.assign(() => ({menu: {track, playlistId, x: 0, y: 0}, adding: null}), {setState() {}}),
   saveLibraryTrack() {

@@ -1,0 +1,6 @@
+{
+  "kind": "added",
+  "platforms": ["windows", "windows-arm64", "mac", "mac-intel", "linux-x64-deb", "linux-x64-appimage", "linux-arm64-deb", "linux-arm64-appimage", "android", "android-large", "android-large-armv7", "ios", "ohos"],
+  "summary": "歌单的更多操作菜单新增「打乱歌单」：随机重排当前歌单的歌曲顺序，并尽量把同一歌手的歌穿插开。",
+  "detail": "这是对歌单本身顺序的重新排列，会写回歌单并同步，不切换随机播放模式。拥有编辑权限的歌单（喜欢的音乐、自建歌单、导入歌单）在歌曲不少于两首时可用；B 站关联收藏夹和其他系统歌单不显示该操作。图标使用新的 list-shuffle 语义槽位：三条歌单横线配交叉箭头，与播放模式里的纯 Shuffle 图标区分。"
+}

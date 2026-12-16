@@ -26,6 +26,14 @@ fn snapshot(c: &rusqlite::Connection, playlist: &str) -> Result<Snapshot, Comman
     })
 }
 #[tauri::command]
+pub fn playlist_import_order(
+    database: State<'_, Database>,
+    playlist_id: String,
+) -> Result<Option<Vec<String>>, CommandError> {
+    let c = database.0.lock().map_err(CommandError::database)?;
+    crate::sync::playlist_order::positions(&c, &playlist_id).map_err(CommandError::database)
+}
+#[tauri::command]
 pub fn playlist_import_contexts(
     database: State<'_, Database>,
     track_ids: Vec<String>,

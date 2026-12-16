@@ -984,7 +984,7 @@ export function App() {
               setActiveNav(HOME_NAV)
             }}
           >
-            <Waves size={23} strokeWidth={2.5} />
+            <img src="/app-icon.png" alt="" width={42} height={42} />
           </button>
           <nav className="rail-nav">
             {navigation

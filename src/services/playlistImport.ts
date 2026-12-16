@@ -29,6 +29,8 @@ let controller: AbortController | undefined
 let booting: Promise<void> | undefined
 let checkpointChain = Promise.resolve()
 const requestPolicy = new ImportRequestPolicy()
+/** When the shared import search backoff currently ends (0 when not limited). */
+export const importSearchBlockedUntil = () => requestPolicy.blockedUntil
 const searchCache = new Map<string, {expires: number; page: BiliSearchPage}>()
 let runEpoch = 0
 let reviewRequest = 0
@@ -126,7 +128,9 @@ export async function bootPlaylistImport() {
         req.onerror = () => reject(req.error ?? new Error('读取导入任务失败'))
       })
       db.close()
-      if (saved && saved.scope === scope && Array.isArray(saved.rows) && saved.rows.length <= 5000 && epoch === accountEpoch()) {
+      // A completed job is not a resumable task. Restoring it would make the
+      // next "导入歌单" open the old result screen after an app restart.
+      if (saved && saved.state !== 'done' && saved.scope === scope && Array.isArray(saved.rows) && saved.rows.length <= 5000 && epoch === accountEpoch()) {
         saved.rows.forEach((row, index) => {
           row.order ??= index
         })
@@ -150,6 +154,65 @@ export function newPlaylistImport(playlist: ImportPlaylist, name: string) {
   const id = requireRandomUuid()
   const job: ImportJob = {id, scope, name: name.trim().slice(0, 80) || playlist.name.slice(0, 80), source: playlist.source, playlistId: `import:${id}`, rows: playlist.songs.map((song, order) => ({song, order, status: 'pending', candidates: []})), state: 'ready', message: '', retries: 0}
   publish(job, true)
+}
+
+/**
+ * Seed an imported playlist straight from the source metadata.
+ *
+ * Nothing is searched here: the playlist is usable immediately from the
+ * external title, artists, album, cover and duration. Each row is resolved to
+ * a Bilibili video the first time it is played (or prefetched shortly before).
+ */
+export async function importPlaylistMetadata(playlist: ImportPlaylist, name: string) {
+  await bootPlaylistImport()
+  const epoch = accountEpoch()
+  pausePlaylistImport()
+  const scope = usePlaylistImport.getState().scope
+  if (!scope) throw Error('导入页面尚未准备好，请重试')
+  if (!playlist.songs.length) throw Error('这份歌单没有可导入的歌曲')
+  if (playlist.songs.length > 5000) throw Error('一次最多导入 5000 首，请将歌单分批导入')
+  const id = requireRandomUuid(),
+    playlistId = `import:${id}`,
+    title = name.trim().slice(0, 80) || playlist.name.slice(0, 80)
+  const job: ImportJob = {
+    id,
+    scope,
+    name: title,
+    source: playlist.source,
+    playlistId,
+    rows: playlist.songs.map((song, order) => ({song, order, status: 'pending', candidates: [], message: '播放时自动匹配视频'})),
+    state: 'saving',
+    message: '正在写入歌单',
+    retries: 0
+  }
+  publish(job, true)
+  try {
+    const session = await importAccountSession()
+    if (epoch !== accountEpoch() || usePlaylistImport.getState().job?.id !== job.id) return
+    const snapshot = await seedImportedEntries(
+      playlistId,
+      title,
+      playlist.source,
+      job.rows.map((row, index) => ({order: row.order ?? index, song: row.song})),
+      session
+    )
+    if (epoch !== accountEpoch() || usePlaylistImport.getState().job?.id !== job.id) return
+    const entries = new Map(snapshot.entries.map(entry => [entry.order, entry]))
+    job.session = snapshot.session
+    job.rows = job.rows.map(row => ({...row, entry: entries.get(row.order ?? 0), status: 'pending', candidates: [], message: '播放时自动匹配视频'}))
+    job.state = 'done'
+    job.message = `已写入 ${job.rows.length} 首歌曲，播放时会自动匹配视频`
+    publish(job, true)
+    window.dispatchEvent(new Event('bilimusic-data-changed'))
+    window.dispatchEvent(new Event('bilimusic-import-updated'))
+  } catch (error) {
+    if (epoch === accountEpoch() && usePlaylistImport.getState().job?.id === job.id) {
+      job.state = 'paused'
+      job.message = commandErrorMessage(error, '导入暂时中断，请重试')
+      publish(job, true)
+    }
+    throw error
+  }
 }
 export function pausePlaylistImport() {
   controller?.abort()
@@ -227,7 +290,7 @@ async function search(keyword: string, signal: AbortSignal, interactive = false,
     throw error
   }
 }
-async function videoDetail(bvid: string, signal: AbortSignal) {
+async function videoDetail(bvid: string, signal: AbortSignal, failFast = false) {
   await new Promise<void>((resolve, reject) => {
     if (signal.aborted) {
       reject(abortError())
@@ -256,7 +319,10 @@ async function videoDetail(bvid: string, signal: AbortSignal) {
     const turn = detailGate
       .catch(() => undefined)
       .then(async () => {
-        while (requestPolicy.detailWait() > 0) await delay(requestPolicy.detailWait(), signal)
+        while (requestPolicy.detailWait() > 0) {
+          if (failFast && requestPolicy.blockedUntil > Date.now()) throw new Error('B 站暂时限制了搜索，请稍后再查找')
+          await delay(requestPolicy.detailWait(), signal)
+        }
         if (signal.aborted || epoch !== accountEpoch()) throw abortError()
         requestPolicy.detailed()
       })
@@ -294,9 +360,9 @@ export async function searchReplacementVideos(query: string, page = 1, signal: A
   const result = await search(term, signal, true, page)
   return {...result, items: result.items.filter(item => validImportBvid(item.bvid))}
 }
-export async function resolveReplacementVideo(bvid: string, signal: AbortSignal): Promise<ImportChoice[]> {
+export async function resolveReplacementVideo(bvid: string, signal: AbortSignal, failFast = false): Promise<ImportChoice[]> {
   if (!validImportBvid(bvid)) throw Error('无效的 BV 号')
-  const detail = await videoDetail(bvid, signal)
+  const detail = await videoDetail(bvid, signal, failFast)
   if (detail.bvid !== bvid) throw new BiliInvalidCandidateError()
   return detail.parts
     .filter(part => Number.isSafeInteger(part.cid) && part.cid > 0)
@@ -305,7 +371,28 @@ export async function resolveReplacementVideo(bvid: string, signal: AbortSignal)
       evidence: {bvid, cid: part.cid, title: detail.parts.length > 1 ? part.title : detail.title, videoTitle: detail.title, partTitle: part.title, uploaderName: detail.uploaderName, durationSeconds: part.durationSeconds, partCount: detail.parts.length, detailsVerified: true, playCount: detail.playCount}
     }))
 }
-export async function findImportCandidates(song: ImportSong, signal: AbortSignal, manualKeyword?: string): Promise<ImportChoice[]> {
+/**
+ * The automatic match for one song, or undefined when no candidate is good
+ * enough. `playback` asks the shared policy to fail fast while rate-limited
+ * instead of parking the play command until the backoff expires.
+ */
+export async function findImportMatch(song: ImportSong, signal: AbortSignal, playback = false): Promise<ImportChoice | undefined> {
+  return chooseImportMatch(song, await findImportCandidates(song, signal, undefined, playback))
+}
+
+/**
+ * Bind one played entry to its matched video, once.
+ *
+ * Uses the canonical revision, so a manual replacement (even from another
+ * device) or a deletion always wins over this automatic result. Returns the
+ * snapshot entry that was bound, or undefined when the entry changed first.
+ */
+export async function bindImportMatch(entry: ImportedEntry, choice: ImportChoice, session: string): Promise<ImportedEntry | undefined> {
+  const snapshot = await bindImportedEntries(entry.playlistId, [{entryId: entry.entryId, expectedRevision: entry.revision, track: choice.track, mode: 'automatic'}], session)
+  return snapshot.entries.find(value => value.entryId === entry.entryId && value.trackId === choice.track.id)
+}
+
+export async function findImportCandidates(song: ImportSong, signal: AbortSignal, manualKeyword?: string, playback = false): Promise<ImportChoice[]> {
   if (manualKeyword) {
     // Compatibility helper for older callers. New views render the paginated
     // search page and only resolve the video the user opens or chooses.
@@ -317,7 +404,7 @@ export async function findImportCandidates(song: ImportSong, signal: AbortSignal
   const choices: ImportChoice[] = [],
     seen = new Set<string>()
   for (const keyword of [...new Set([importKeyword(song), importKeyword(song, true)])]) {
-    const {items} = await search(keyword, signal)
+    const {items} = await search(keyword, signal, playback)
     const provisional = rankImportSongCandidates(
       song,
       items.filter(item => validImportBvid(item.bvid)).map(item => ({bvid: item.bvid, title: item.title, uploaderName: item.uploaderName, durationSeconds: item.durationSeconds, description: item.description, playCount: item.playCount}))
@@ -330,7 +417,7 @@ export async function findImportCandidates(song: ImportSong, signal: AbortSignal
       seen.add(bvid)
       inspected++
       try {
-        const resolved = await resolveReplacementVideo(bvid, signal)
+        const resolved = await resolveReplacementVideo(bvid, signal, playback)
         const description = items.find(row => row.bvid === bvid)?.description
         choices.push(...resolved.map(choice => ({...choice, evidence: {...choice.evidence, description, playCount: choice.evidence.playCount ?? item.candidate.playCount}})))
       } catch (error) {

@@ -56,7 +56,7 @@ impl MusicCatalogProvider {
                 // project, which told every one of those services where this
                 // build came from. The version is what a provider would actually
                 // want anyway.
-                .user_agent(concat!("BiliMusic/", env!("CARGO_PKG_VERSION")))
+                .user_agent(concat!("Vidless/", env!("CARGO_PKG_VERSION")))
                 .build()?,
             musicbrainz_gate: Mutex::new(None),
         })

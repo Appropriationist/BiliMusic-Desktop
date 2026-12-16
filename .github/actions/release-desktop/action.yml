@@ -126,8 +126,8 @@ runs:
         mount_dir=$(mktemp -d)
         trap 'hdiutil detach "$mount_dir" >/dev/null 2>&1 || true; rmdir "$mount_dir" 2>/dev/null || true' EXIT
         hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$dmg"
-        app="$mount_dir/BiliMusic.app"
-        binary="$app/Contents/MacOS/bilimusic-desktop"
+        app="$mount_dir/Vidless.app"
+        binary="$app/Contents/MacOS/vidless-desktop"
         file "$binary"
         if [ '${{ inputs.arch }}' = arm64 ]; then expected=arm64; else expected=x86_64; fi
         test "$(lipo -archs "$binary")" = "$expected"
@@ -137,7 +137,7 @@ runs:
       if: runner.os == 'Windows'
       shell: pwsh
       run: |
-        $binary = [System.IO.File]::ReadAllBytes((Resolve-Path 'src-tauri/target/${{ inputs.target }}/release/bilimusic-desktop.exe'))
+        $binary = [System.IO.File]::ReadAllBytes((Resolve-Path 'src-tauri/target/${{ inputs.target }}/release/vidless-desktop.exe'))
         $pe = [BitConverter]::ToInt32($binary, 0x3c)
         $expected = if ('${{ inputs.arch }}' -eq 'arm64') { 0xAA64 } else { 0x8664 }; if ([BitConverter]::ToUInt16($binary, $pe + 4) -ne $expected) { throw 'Unexpected machine type' }
         if ([BitConverter]::ToUInt16($binary, $pe + 92) -ne 2) { throw 'Expected GUI subsystem' }
@@ -146,7 +146,7 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        binary=src-tauri/target/${{ inputs.target }}/release/bilimusic-desktop
+        binary=src-tauri/target/${{ inputs.target }}/release/vidless-desktop
         file "$binary"
         if [ '${{ inputs.arch }}' = arm64 ]; then readelf -h "$binary" | grep -q AArch64; expected=arm64; else readelf -h "$binary" | grep -q 'X86-64'; expected=amd64; fi
         deb=$(find src-tauri/target/${{ inputs.target }}/release/bundle/deb -name '*.deb' -print -quit)
@@ -168,7 +168,7 @@ runs:
         if (!root || Buffer.from(root, 'base64').length !== 32) throw Error('Invalid v4 plugin recovery root')
         const directory = `src-tauri/target/${process.env.RELEASE_TARGET}/release`
         const windows = process.platform === 'win32'
-        const binary = readFileSync(`${directory}/bilimusic-desktop${windows ? '.exe' : ''}`)
+        const binary = readFileSync(`${directory}/vidless-desktop${windows ? '.exe' : ''}`)
         if (!binary.includes(root)) throw Error('V4 plugin recovery root missing from release binary')
         if (process.platform === 'linux') process.exit(0)
         const bundle = `${directory}/bundle/${windows ? 'nsis' : 'macos'}`

@@ -1,7 +1,7 @@
 import type {Track} from './track'
 import type {LyricCandidate} from './lyrics'
 import {bestCandidate, candidateLines} from './lrc'
-import {primarySongTitle, recognizeSong, songQueries, songTextIdentity, songTitleIdentity, type SongQuery} from './songIdentity'
+import {primarySongTitle, recognizeSong, songQueries, songTextIdentity, songTitleIdentity, songTokenSimilarity, type SongQuery} from './songIdentity'
 
 /**
  * How confidently a lyric belongs to a track.
@@ -15,6 +15,8 @@ export type LyricTier =
   | 'exact'
   /** Title and artist line up; the duration is a little off (a live cut, a different master). */
   | 'artist'
+  /** Singer and duration agree and the title is nearly identical — one different character, such as 敕勒川/敕勒歌. */
+  | 'near'
   /** The title lines up; the artist is unclear, so the title carries the match. */
   | 'title'
   /** Nothing is clean — take the closest title among the remaining candidates. */
@@ -94,13 +96,34 @@ export function chooseLyricTier(track: Track, candidates: LyricCandidate[], quer
           const identity = (title: string) => recognizeSong({title, artist: q.artist})
           const left = identity(q.title)
           const right = identity(candidate.trackName)
-          const editions = (value: {editions: Set<string>}) => [...value.editions].sort().join()
+          const editions = (value: {editions: Set<string>}) => [...value.editions].sort((a, b) => a.localeCompare(b)).join()
           return editions(left) === editions(right) && left.titles.some(t => right.titles.some(o => songTextIdentity(primarySongTitle(t)) === songTextIdentity(primarySongTitle(o))))
         })
     ),
     wanted
   )
   if (artist) return {candidate: artist, tier: 'artist'}
+
+  // 2b. The singer matches exactly, the title is nearly identical (敕勒川 /
+  // 敕勒歌 — a video's spelling vs. the catalogue's) and the durations agree.
+  // The exact-title tiers above cannot see such a result, so without this a
+  // song that the search engine clearly found stayed "no lyrics" until the
+  // user picked it by hand. All three signals are required: a near title by
+  // somebody else is a cover, and a near title of a different length by the
+  // same singer may be another song. No duration on either side means no
+  // auto-apply; the ranked list still offers it for a manual pick.
+  const near = bestCandidate(
+    usable.filter(
+      candidate =>
+        sameArtist(candidate) &&
+        notACompilation(candidate) &&
+        has(candidate) &&
+        close(candidate) &&
+        quasiSameTitle(candidate.trackName, queries)
+    ),
+    wanted
+  )
+  if (near) return {candidate: near, tier: 'near'}
 
   // 3. Title agrees and there is no artist to contradict it.
   //
@@ -186,5 +209,30 @@ function sharesTitle(candidate: string, queries: SongQuery[]): boolean {
   return queries.some(q => {
     const right = fold(q.title)
     return Boolean(right) && (left.includes(right) || right.includes(left))
+  })
+}
+
+/**
+ * A title that is one character away from the requested one (敕勒川/敕勒歌).
+ *
+ * Stricter than `sharesTitle`: the titles must be the same length, at least
+ * three characters, and differ in exactly one position. Two-character titles
+ * (芒种 / 芒草) collide too easily and never reach this tier; titles that share
+ * only one bigram, like 小幸运 / 小确幸, also fail the similarity floor.
+ */
+function quasiSameTitle(candidate: string, queries: SongQuery[]): boolean {
+  const [left, ...leftEditions] = songTitleIdentity(candidate).split('|')
+  if (!left) return false
+  return queries.some(q => {
+    const [right, ...rightEditions] = songTitleIdentity(q.title).split('|')
+    if (!right || left === right) return false
+    if (leftEditions.join('|') !== rightEditions.join('|')) return false
+    // Same length, one character apart: 敕勒川 / 敕勒歌. Two-character titles
+    // (芒种 vs 芒草) are too easy to confuse, so they stay out of this tier;
+    // the exact artist and close duration above still have to agree.
+    if (left.length !== right.length || left.length < 3) return false
+    const differs = [...left].filter((character, index) => character !== right[index]).length
+    if (differs !== 1) return false
+    return songTokenSimilarity(left, right) >= 0.5
   })
 }

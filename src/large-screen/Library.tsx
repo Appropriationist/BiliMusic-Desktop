@@ -24,7 +24,7 @@ import {CoverBadge} from '../shared/CoverBadge'
 import {loadCollectionMetadata} from './collectionMetadata'
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {useInfiniteQuery, useQuery, useQueryClient} from '@tanstack/react-query'
-import {ArrowLeft, Check, ChevronRight, Folder, Heart, History, Link2, ListChecks, MoreHorizontal, Palette, Play, RefreshCw, ScanSearch, Search, Square, SquareCheck, UserRound, X} from '../shared/icons'
+import {ArrowLeft, Check, ChevronRight, Folder, Heart, History, Link2, ListChecks, ListShuffle, MoreHorizontal, Palette, Play, RefreshCw, ScanSearch, Search, Square, SquareCheck, UserRound, X} from '../shared/icons'
 import type {Track} from '../domain/track'
 import {DownloadListButton, type LinkedTrackActions} from './TrackActions'
 import {playlistContext, collectionContext} from './playbackContext'
@@ -62,9 +62,12 @@ import {applyLinkedTrackOverrides, useLinkedMatchedCovers} from '../services/lin
 import {usePlayerStore, type QueueSource} from '../features/player/playerStore'
 import {useImportedPlaylist} from '../features/library/useImportedPlaylist'
 import {canEditPlaylistTracks} from '../features/library/playlistEditing'
+import {shufflePlaylistInPlace} from '../features/library/playlistShuffleAction'
 import {ReplacementSearch} from '../features/library/ReplacementDialog'
 import {PlaylistDuplicateReview, usePlaylistDuplicateNotice} from '../features/library/PlaylistDuplicates'
 import {ImportedPlaylistCompletionContent} from '../features/library/ImportedPlaylistCompletion'
+import {isPendingImportTrack} from '../domain/importedPending'
+import {importResolutionFailure} from '../features/player/importResolutionState'
 import {LargeDialog} from './LargeDialog'
 import {LargeLibraryImport} from './LibraryImport'
 import {useHasExploreSlots} from '../features/plugins/Contributions'
@@ -397,8 +400,9 @@ export function TrackRows({
   return (
     <div className="large-tracks" ref={listRef} {...organizer?.listProps}>
       {tracks.map((track, index) => {
+        const pending = isPendingImportTrack(track)
         const unavailable = offlineUnavailable(track, offline) || (!offline.offline && track.sourceExpired)
-        const origin = track.titleOverridden ? undefined : origins.get(track.id)
+        const origin = track.titleOverridden ? undefined : (origins.get(track.id) ?? (pending ? track.importedEntry?.song : undefined))
         return (
           <div
             {...organizer?.rowProps(track.id)}
@@ -425,7 +429,9 @@ export function TrackRows({
               <span className="large-track-copy">
                 <strong>{playlistTrackTitle(track, origin)}</strong>
                 <small>
-                  {pendingVideo === track.source.bvid ? '正在读取…' : track.sourceExpired ? '已失效' : origin ? origin.artists.join(' / ') || '歌手未知' : trackSubtitle(track, source)}
+                  {pending
+                    ? (importResolutionFailure(track.importedEntry!.entryId) || track.importedEntry?.message || '播放时自动匹配视频')
+                    : pendingVideo === track.source.bvid ? '正在读取…' : track.sourceExpired ? '已失效' : origin ? origin.artists.join(' / ') || '歌手未知' : trackSubtitle(track, source)}
                   <PublishedDate value={track.publishedAt} />
                 </small>
               </span>
@@ -521,7 +527,7 @@ export function LargePlaylist({
     playCounts = prefs.data?.playCounts || {}
   const editable = canEditPlaylistTracks(playlist)
   const tracks = (linked ? sortTracks(raw, rule, dates, playCounts) : sortPlaylistTracks(raw, rule, dates, playCounts, imported.byTrack, editable)).filter(t => {
-    const entry = imported.byTrack.get(t.id)
+    const entry = imported.byTrack.get(t.id) ?? (isPendingImportTrack(t) ? t.importedEntry : undefined)
     return matchesTrackSearch(t, filter) || Boolean(entry && `${entry.song.title} ${entry.song.artists.join(' ')} ${entry.song.album || ''}`.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()))
   })
   const organizer = useOrganizer(editable && !filter.trim() ? tracks.map(track => ({id: track.id, name: playlistTrackTitle(track)})) : [], '整理曲目', {
@@ -547,6 +553,8 @@ export function LargePlaylist({
   const locateCurrent = useLocateCurrentRow(list, false, currentRowId)
 
   const [addingSelected, setAddingSelected] = useState<Track[]>([])
+  const [shuffling, setShuffling] = useState(false)
+  const [shuffleError, setShuffleError] = useState('')
   const replaced = (snapshot: ImportedEntriesSnapshot) => {
     const epoch = accountEpoch(),
       trackId = snapshot.entries.find(e => e.entryId === replacement?.entryId)?.trackId
@@ -595,6 +603,32 @@ export function LargePlaylist({
                   <ScanSearch />
                 </button>
               )}
+              {editable && (
+                <button
+                  disabled={raw.length < 2 || organizer.editing || shuffling}
+                  title="随机重排歌单中的歌曲顺序，不切换随机播放模式"
+                  aria-label="打乱歌单"
+                  onClick={() => {
+                    const epoch = accountEpoch()
+                    setShuffling(true)
+                    setShuffleError('')
+                    void (async () => {
+                      try {
+                        const changed = await shufflePlaylistInPlace(playlist.id)
+                        if (!changed || epoch !== accountEpoch()) return
+                        await Promise.all(['library', 'playlists', 'home-recent', 'list-preferences'].map(key => client.invalidateQueries({queryKey: accountQueryKey(key)})))
+                      } catch (cause) {
+                        if (epoch === accountEpoch()) setShuffleError(commandErrorMessage(cause))
+                      } finally {
+                        if (epoch === accountEpoch()) setShuffling(false)
+                      }
+                    })()
+                  }}
+                >
+                  <ListShuffle />
+                  打乱歌单
+                </button>
+              )}
               {linked && !refresh.message && (
                 <button type="button" disabled={!refresh.canRetry} onClick={() => void refresh.refresh()}>
                   <RefreshCw />
@@ -626,6 +660,11 @@ export function LargePlaylist({
       {organizer.error && (
         <p className="large-error" role="alert">
           {organizer.error}
+        </p>
+      )}
+      {shuffleError && (
+        <p className="large-error" role="alert">
+          {shuffleError}
         </p>
       )}
       {duplicates.count > 0 && (
@@ -701,7 +740,7 @@ export function LargePlaylist({
           importedEntries={imported.entries}
           onFavorite={linked ? undefined : onFavorite}
           onMore={track => {
-            const entry = imported.byTrack.get(track.id)
+            const entry = imported.byTrack.get(track.id) ?? (isPendingImportTrack(track) ? track.importedEntry : undefined)
             onMore(
               track,
               editable ? () => (entry ? setReplacement(entry) : setReplaceTrack(track)) : undefined,

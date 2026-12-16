@@ -1,0 +1,6 @@
+{
+  "kind": "fixed",
+  "platforms": ["windows", "windows-arm64", "mac", "mac-intel", "linux-x64-deb", "linux-x64-appimage", "linux-arm64-deb", "linux-arm64-appimage", "android", "android-large", "android-large-armv7", "ios", "ohos"],
+  "summary": "歌曲版本列表按所打开曲目的版本类型（如 Live）优先排序，并正确识别晚会/演唱会现场与卡拉 OK 上传；多 P 视频播放时优先选有人声的分 P，不再默认播放伴奏。",
+  "detail": "版本评分补充了演出场景、演出日期与卡拉 OK 标题识别，新增「卡拉OK」版本类型；所选条目是 Live 版本时，现场版本排在最前，并在提示中说明排序依据是版本类型与时长匹配度而非音质。多 P 视频的播放、下载、收藏和歌手歌单不再固定取第一个分 P，会按分 P 标题与时长选择对应分 P，避免把 offVocal 伴奏当作歌曲播放。"
+}

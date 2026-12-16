@@ -2354,10 +2354,46 @@ fn clean_html(value: &str) -> String {
             _ => {}
         }
     }
-    result
-        .replace("&amp;", "&")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
+    // Bilibili escapes apostrophes as `&#x27;` (and sometimes `&#39;` or
+    // `&#x2019;`), not only as `&#39;`. Leaving that entity in a search result
+    // title breaks whole-word title matching for names like "Somebody's
+    // Watching Me". Decode named entities and every numeric form once.
+    let decode = |entity: &str| match entity {
+        "&amp;" => Some('&'),
+        "&quot;" => Some('"'),
+        "&#39;" | "&apos;" => Some('\''),
+        "&lt;" => Some('<'),
+        "&gt;" => Some('>'),
+        "&nbsp;" => Some(' '),
+        _ => None,
+    };
+    let mut decoded = String::with_capacity(result.len());
+    let mut index = 0;
+    while index < result.len() {
+        if result.as_bytes()[index] == b'&'
+            && let Some(end) = result[index..].find(';')
+            && end <= 12
+            && let Some(entity) = result.get(index..index + end + 1)
+        {
+            let character = entity
+                .strip_prefix("&#x")
+                .or_else(|| entity.strip_prefix("&#X"))
+                .and_then(|hex| u32::from_str_radix(hex.strip_suffix(';')?, 16).ok())
+                .or_else(|| entity.strip_prefix("&#").and_then(|dec| dec.strip_suffix(';')).and_then(|dec| dec.parse::<u32>().ok()))
+                .and_then(char::from_u32)
+                .or_else(|| decode(entity));
+            if let Some(character) = character {
+                decoded.push(character);
+                index += end + 1;
+                continue;
+            }
+        }
+        // Advance one UTF-8 character at a time so multibyte titles stay intact.
+        let next = result[index..].chars().next().map(char::len_utf8).unwrap_or(1);
+        decoded.push_str(&result[index..index + next]);
+        index += next;
+    }
+    decoded
 }
 
 fn suggestion_words(value: &serde_json::Value) -> Vec<String> {
@@ -2386,6 +2422,21 @@ fn suggestion_words(value: &serde_json::Value) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn clean_html_decodes_numeric_entities_and_tags() {
+        use super::clean_html;
+        assert_eq!(
+            clean_html("<em>Don&#39;t</em> Stop &amp; Go &quot;Live&quot;"),
+            "Don't Stop & Go \"Live\""
+        );
+        assert_eq!(
+            clean_html("Somebody&#x27;s Watching Me"),
+            "Somebody's Watching Me"
+        );
+        assert_eq!(clean_html("A &#x2019; B &#20013;&#25991;"), "A ’ B 中文");
+        assert_eq!(clean_html("5 &lt; 6 &gt; 4"), "5 < 6 > 4");
+        assert_eq!(clean_html("100&amp; &unknown; 中文"), "100& &unknown; 中文");
+    }
     #[test]
     fn subscribed_seasons_filter_mixed_pages_without_stopping_pagination() {
         use super::CollectedFoldersData;

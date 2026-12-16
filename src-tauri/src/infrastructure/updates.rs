@@ -109,13 +109,12 @@ pub struct DownloadPackage {    pub version: String,
 }
 /// Only download URLs under our own release host are accepted.
 ///
-/// This was an allow-list of the upstream project's GitHub and Gitee release
-/// paths. With no update feed configured nothing reaches here, but leaving those
-/// hosts allow-listed would mean that a manifest pointing at the upstream
-/// binaries would be trusted — the exact substitution this fork must refuse. It
-/// is empty until we publish releases, so every download URL is rejected.
+/// The path is limited to this fork's own GitHub release assets; upstream
+/// repositories and other hosts are not trusted substitutes. A manifest that
+/// points anywhere else is ignored, so publishing an update stays a deliberate
+/// act on the releases page.
 pub fn allowed_download_prefixes() -> &'static [&'static str] {
-    &[]
+    &["https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/"]
 }
 
 pub fn allowed_download(url: &str) -> bool {
@@ -324,7 +323,7 @@ pub async fn fetch_selection(
     let client = reqwest::Client::builder()
         .https_only(true)
         .timeout(Duration::from_secs(5))
-        .user_agent("BiliMusic update check")
+        .user_agent("Vidless update check")
         .build()
         .map_err(|_| "无法初始化更新检查")?;
     for endpoint in RELEASE_ENDPOINTS {
@@ -712,7 +711,7 @@ mod verify {
     fn our_manifest_parses() {
         let text = std::fs::read_to_string("../updates/manifest.json").unwrap();
         let rel = super::parse_manifest(text.as_bytes(), "windows", "x86_64").unwrap();
-        assert_eq!(rel.version, "0.0.1");
+        assert_eq!(rel.version, "0.1.0");
         assert!(!rel.available, "same version means no update offered");
     }
 }

@@ -16,6 +16,21 @@ test('歌词时长接近优先于来源偏好', () => {
   const items = [lyric('netease', 'Lemon', '米津玄師', 180), lyric('lrclib')]
   assert.equal(rankLyricCandidates(items, 'Lemon', '米津玄師', 255)[0].provider, 'lrclib')
 })
+test('歌手正确而歌名只差一个字，排在歌名正确但歌手不同的结果前面', () => {
+  // 真实搜索结果缓存：搜索「敕勒川 吴梦雪」时，野孩子《敕勒川》在
+  // 吴梦雪《敕勒歌》（歌名差一个字、歌手完全一致、时长 318 秒）之前。
+  const items = [
+    lyric('netease', '敕勒川', '野孩子', 314),
+    lyric('qq', '敕勒歌', '吴梦雪', 318)
+  ]
+  assert.equal(rankLyricCandidates(items, '敕勒川', '吴梦雪', 313)[0].artistName, '吴梦雪')
+  // 歌名和歌手都相同的精确结果仍然最靠前（同为 QQ/网易云时按来源偏好排序）。
+  const exact = lyric('netease', '敕勒歌', '吴梦雪', 318)
+  const ranked = rankLyricCandidates([...items, exact], '敕勒歌', '吴梦雪', 318)
+  assert.equal(ranked[0].trackName, '敕勒歌')
+  assert.equal(ranked[0].artistName, '吴梦雪')
+  assert.ok(ranked.findIndex(item => item === exact) < ranked.findIndex(item => item.artistName === '野孩子'))
+})
 test('封面同等匹配优先国内来源，不修改原始列表', () => {
   const items = [
     {source: 'iTunes', trackId: '1', trackName: '晴天', artistName: '周杰伦', artworkUrl: 'https://example/1'},

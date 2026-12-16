@@ -1,4 +1,4 @@
-﻿import {useListRows} from '../../shared/useListRows'
+import {useListRows} from '../../shared/useListRows'
 import {useListDataDuringNavigation, useListReveal} from '../../shared/useListMotion'
 import {ListSkeleton} from '../../shared/ListSkeleton'
 import {accountQueryKey} from '../../services/queryKeys'
@@ -31,6 +31,7 @@ import {Artwork} from '../../shared/Artwork'
 import {VideoPartsList} from '../library/VideoPartsList'
 import {chooseVideoPlaylist} from '../library/trackActionStore'
 import {SongList} from './SongList'
+import {pickVersionPart} from './versionPart'
 import type {CatalogSong, SongVersion} from '../../domain/bilibili'
 import './search-results.css'
 
@@ -631,7 +632,7 @@ function SongResultsView({query, active}: {readonly query: string; readonly acti
         resolved, and playing a song that is not yet in the queue resolves it then.
       */
       const detail = await getVideoParts(version.bvid)
-      const clickedPart = detail.parts[0]
+      const clickedPart = pickVersionPart(detail, song)
       if (!clickedPart) throw new Error('这个视频没有可播放的分段')
       const clicked = labelTrackWithSong(toTrack(detail, clickedPart), song)
       /*
@@ -684,7 +685,7 @@ function SongResultsView({query, active}: {readonly query: string; readonly acti
           void (async () => {
             try {
               const detail = await getVideoParts(version.bvid)
-              const part = detail.parts[0]
+              const part = pickVersionPart(detail, song)
               if (!part) return
               chooseDownload([toTrack(detail, part)])
             } catch {

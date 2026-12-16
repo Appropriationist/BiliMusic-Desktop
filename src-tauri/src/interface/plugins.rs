@@ -317,7 +317,7 @@ fn check_main(window: &tauri::WebviewWindow) -> Result<(), CommandError> {
     if window.label() != "main" {
         return Err(CommandError::new(
             "plugin_permission_required",
-            "此操作需要 BiliMusic 主窗口",
+            "此操作需要 Vidless 主窗口",
             false,
         ));
     }

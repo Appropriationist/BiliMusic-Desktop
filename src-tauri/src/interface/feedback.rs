@@ -590,7 +590,7 @@ fn require_main_window(webview: &Webview) -> Result<(), CommandError> {
     if webview.label() != "main" {
         return Err(CommandError::new(
             "feedback_unavailable",
-            "请在 BiliMusic 主界面提交反馈。",
+            "请在 Vidless 主界面提交反馈。",
             false,
         ));
     }

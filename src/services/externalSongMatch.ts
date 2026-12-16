@@ -29,6 +29,21 @@ export type ScoredSongCandidate = {
   possibleScoreAfterDetails: number
 }
 
+/**
+ * Lessons, tabs and score videos contain the song's name but are not the
+ * recording. They stay visible for manual search; automatic matching must not
+ * prefer them over a real upload.
+ */
+export function instructionalCandidate(title: string): boolean {
+  if (/(?:简谱|鼓谱|吉他谱|贝斯谱|钢琴谱|尤克里里谱|曲谱|乐谱|指弹谱|动态谱|频谱)/u.test(title)) return true
+  if (/(?:吉他|贝斯|鼓|钢琴|尤克里里|架子鼓|电吉他)?(?:教学|教程|入门课|速成课|陪练)/u.test(title)) return true
+  if (/\b(?:guitar|bass|drum|piano|ukulele)?\s*(?:lesson|tutorial|masterclass|how to play|play along|playthrough)\b/iu.test(title)) return true
+  // Bare "score" would also hit legitimate soundtrack uploads
+  // ("Original Score"); only sheet-music signals count here.
+  if (/\b(?:tab|tabs|guitar tab|bass tab|drum tab|sheet music|music sheet|lead sheet|notation)\b/iu.test(title)) return true
+  return false
+}
+
 export function scoreSongCandidate(song: ExternalSong, candidate: SongCandidate): ScoredSongCandidate {
   const reasons: string[] = []
   const mainTitle = core(song.title),
@@ -176,6 +191,8 @@ export function rankImportSongCandidates(song: ExternalSong, candidates: SongCan
       // A recording-room presentation can be the most useful upload. Its title
       // format is not evidence of a wrong song or a low-quality source.
       const capturePenalty = /录屏|屏幕录制|\bscreen\s*record/iu.test(title) ? 4 : /麦克风.{0,12}(?:现场收录|收音)|外放录制/iu.test(candidate.description || '') ? 1 : 0
+      const instructional = instructionalCandidate(`${title} ${candidate.videoTitle || ''}`)
+      const instructionalPenalty = instructional ? 40 : 0
       const plays = Number.isFinite(candidate.playCount) ? Math.max(0, candidate.playCount || 0) : 0
       const popularityScore = Math.min(12, Math.log10(1 + plays) * 2)
       const publicationScore = artistHits > 0 && /官方|\bofficial\b|\bMV\b|音乐录影带/iu.test(title) ? 2 : 0
@@ -187,15 +204,15 @@ export function rankImportSongCandidates(song: ExternalSong, candidates: SongCan
       const titleSize = Math.max(0, ...source.titles.map(t => compact(t).length))
       const strongIdentity = artistHits > 0 || (titleSize > 4 && delta !== undefined && delta <= Math.max(15, duration * 0.08))
       const shortClear = titleSize > 2 || identity.titles.some(actual => source.titles.some(t => compact(actual) === compact(t))) || /[《「“]/.test(title)
-      const score = Math.max(0, (exact ? 50 : 32) + artistScore + durationScore + popularityScore + publicationScore - capturePenalty - (versionConflict ? 70 : 0) - (giantDurationConflict ? 35 : 0) - (artistConflict ? 40 : 0))
-      const reasons = [exact ? '曲名一致' : '曲名近似', artistHits ? '歌手相符' : '缺少歌手证据', ...(versionConflict ? ['版本不一致'] : []), ...(artistConflict ? ['歌手不一致'] : []), ...(giantDurationConflict ? ['时长差异较大'] : [])]
+      const score = Math.max(0, (exact ? 50 : 32) + artistScore + durationScore + popularityScore + publicationScore - capturePenalty - instructionalPenalty - (versionConflict ? 70 : 0) - (giantDurationConflict ? 35 : 0) - (artistConflict ? 40 : 0))
+      const reasons = [exact ? '曲名一致' : '曲名近似', artistHits ? '歌手相符' : '缺少歌手证据', ...(instructional ? ['教学/谱例视频，不能自动采用'] : []), ...(versionConflict ? ['版本不一致'] : []), ...(artistConflict ? ['歌手不一致'] : []), ...(giantDurationConflict ? ['时长差异较大'] : [])]
       return [
         {
           candidate,
           score,
           titleEvidence,
           reasons,
-          automaticEligible: verified && exact && strongIdentity && shortClear && !versionConflict && !artistConflict && !medley && !giantDurationConflict,
+          automaticEligible: verified && exact && strongIdentity && shortClear && !instructional && !versionConflict && !artistConflict && !medley && !giantDurationConflict,
           possibleScoreAfterDetails: !verified && exact && !versionConflict ? 100 : 0,
           durationDifference: delta,
           durationScore,

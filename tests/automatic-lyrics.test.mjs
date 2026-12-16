@@ -4,7 +4,7 @@ import {build} from 'esbuild'
 import {createRequire} from 'node:module'
 
 const compiled = await build({
-  stdin: {contents: "export * from './src/features/lyrics/automaticLyrics'; export { firstSongQuery } from './src/domain/songIdentity'", resolveDir: process.cwd()},
+  stdin: {contents: "export * from './src/features/lyrics/automaticLyrics'; export { firstSongQuery, songQueries } from './src/domain/songIdentity'", resolveDir: process.cwd()},
   bundle: true,
   write: false,
   format: 'cjs',
@@ -24,6 +24,8 @@ const compiled = await build({
       export const searchLyrics = async (title, artist) => {
         globalThis.autoTest.queries?.push({title,artist});
         if (globalThis.autoTest.failFirst && globalThis.autoTest.queries.length === 1) throw new Error('temporary failure');
+        if (globalThis.autoTest.failTimes && globalThis.autoTest.queries.length <= globalThis.autoTest.failTimes) throw new Error('temporary failure');
+        if (globalThis.autoTest.empty) return { candidates: [], warning: globalThis.autoTest.warning };
         return { candidates: [globalThis.autoTest.candidate] };
       };
       export const saveStoredLyrics = async () => { globalThis.autoTest.writes++; return { saved: true }; };
@@ -177,4 +179,148 @@ test('performer edition alias improves recall without accepting another recordin
   for (const bad of [{artistName: '另一个歌手'}]) {
     assert.equal(chooseAutomaticLyrics(wanted, [{...good, ...bad}]), undefined)
   }
+})
+
+test('concatenated song-singer titles keep the performer out of the caption', () => {
+  // The real caption that showed "还没有歌词": "如果有来生-谭维维  你给我一个人唱歌".
+  const video = {id: 'BV1FN411H7Sh', title: '【4K Hi-Res】如果有来生-谭维维  你给我一个人唱歌', artist: '谭维维', durationSeconds: 248}
+  assert.deepEqual(module.exports.songQueries(video), [{title: '如果有来生', artist: '谭维维'}])
+  const real = {provider: 'netease', id: 293948, trackName: '如果有来生', artistName: '谭维维', duration: 247.267, syncedLyrics: '[00:16.83]以前人们在四月开始收获'}
+  assert.equal(chooseAutomaticLyrics(video, [real]).id, 293948)
+  // Without catalog metadata both orientations are still offered for search,
+  // and the extra caption never becomes part of the artist.
+  const anonymous = {...video, artist: ''}
+  assert.deepEqual(module.exports.songQueries(anonymous), [
+    {title: '如果有来生', artist: '谭维维'},
+    {title: '谭维维', artist: '如果有来生'}
+  ])
+  assert.equal(chooseAutomaticLyrics(anonymous, [real]).id, 293948)
+  // Live information on the performer side survives the split.
+  const live = {...video, title: '【4K】如果有来生-谭维维（现场版）  你给我一个人唱歌'}
+  assert.deepEqual(module.exports.songQueries(live), [{title: '如果有来生 (Live)', artist: '谭维维'}])
+  // Latin double spaces are part of a title, not a caption.
+  assert.deepEqual(module.exports.songQueries({title: 'Hello  Goodbye-王菲', artist: '王菲'}), [{title: 'Hello  Goodbye', artist: '王菲'}])
+})
+
+test('a temporarily unreachable lyric source is retried without waiting for another play', async () => {
+  globalThis.autoTest = {
+    state: {current: {...track, title: '田馥甄 - 小幸运'}, status: 'playing'},
+    candidate,
+    reads: 0,
+    writes: 0,
+    queries: [],
+    allowSave: true,
+    empty: true,
+    failTimes: 1
+  }
+  const previousWindow = globalThis.window
+  globalThis.window = {dispatchEvent() {}}
+  const stop = startAutomaticLyrics({retryBaseMs: 30})
+  try {
+    await new Promise(resolve => setTimeout(resolve, 1_200))
+    // Both orientations fail once; the bounded retry runs the same lookups again.
+    assert.equal(autoTest.queries.length, 4)
+  } finally {
+    stop()
+    globalThis.window = previousWindow
+  }
+})
+
+test('a clean empty result keeps the search throttle', async () => {
+  globalThis.autoTest = {
+    state: {current: {...track, title: '田馥甄 - 小幸运'}, status: 'playing'},
+    candidate,
+    reads: 0,
+    writes: 0,
+    queries: [],
+    allowSave: true,
+    empty: true
+  }
+  const previousWindow = globalThis.window
+  globalThis.window = {dispatchEvent() {}}
+  const stop = startAutomaticLyrics({retryBaseMs: 30})
+  try {
+    await new Promise(resolve => setTimeout(resolve, 1_200))
+    assert.equal(autoTest.queries.length, 2)
+  } finally {
+    stop()
+    globalThis.window = previousWindow
+  }
+})
+
+test('shared automatic lookup walks every orientation and reports partial sources', async () => {
+  const {lookupAutomaticLyrics} = module.exports
+  // The caption in the report, with the artist field empty: the old parser
+  // produced {"谭维维 你给我一个人唱歌", "如果有来生"} and rejected the exact match.
+  const video = {id: 'BV1FN411H7Sh', title: '【4K Hi-Res】如果有来生-谭维维  你给我一个人唱歌', artist: '', durationSeconds: 248}
+  const captured = [
+    {provider: 'netease', id: 25703004, trackName: '如果有来生', artistName: '谭维维', duration: 247.267, syncedLyrics: '[00:16.83]以前人们在四月开始收获'},
+    {provider: 'netease', id: 31877627, trackName: '如果有来生(Live)', artistName: '谭维维', duration: 263.662, syncedLyrics: '[00:16.83]以前人们在四月开始收获'}
+  ]
+  const asked = []
+  const found = await lookupAutomaticLyrics(video, async query => {
+    asked.push(query)
+    return {candidates: captured}
+  })
+  assert.deepEqual(asked, [{title: '如果有来生', artist: '谭维维'}])
+  assert.equal(found.candidate.id, 25703004)
+  assert.equal(found.unavailable, false)
+
+  // A failing first orientation falls through to the second; the miss is
+  // flagged so the runtime can retry instead of treating it as "no lyrics".
+  const ambiguous = {...track, title: '谭维维 - 小幸运'}
+  const retried = []
+  const second = await lookupAutomaticLyrics(
+    ambiguous,
+    async query => {
+      retried.push(query)
+      if (retried.length === 1) throw new Error('source down')
+      return {candidates: [], warning: 'QQ 暂不可用'}
+    }
+  )
+  assert.deepEqual(retried, [
+    {title: '谭维维', artist: '小幸运'},
+    {title: '小幸运', artist: '谭维维'}
+  ])
+  assert.equal(second.candidate, undefined)
+  assert.equal(second.unavailable, true)
+
+  await assert.rejects(() => lookupAutomaticLyrics(ambiguous, async () => { throw new Error('offline') }), /offline/)
+
+  // A remembered manual query is asked first, and the parser's orientations
+  // still follow when it misses.
+  const preferredOrder = []
+  await lookupAutomaticLyrics(
+    video,
+    async query => {
+      preferredOrder.push(query)
+      return {candidates: []}
+    },
+    undefined,
+    {title: '谭维维 你给我一个人唱歌', artist: '如果有来生'}
+  )
+  assert.deepEqual(preferredOrder, [
+    {title: '谭维维 你给我一个人唱歌', artist: '如果有来生'},
+    {title: '如果有来生', artist: '谭维维'},
+    {title: '谭维维', artist: '如果有来生'}
+  ])
+})
+
+test('same singer, one-character title difference and matching duration can be applied automatically', () => {
+  // 视频标题写《敕勒川》，QQ 音乐将其登记为《敕勒歌》；歌手和时长一致。
+  // 修复前：歌名不一致永远进不了自动匹配，用户只能手动点。
+  const video = {id: 'probe', title: '推荐歌曲——吴梦雪版《敕勒川》——古诗里的生活依旧存在。', artist: '吴梦雪', durationSeconds: 313}
+  const correct = {provider: 'qq', id: 333976648, trackName: '敕勒歌', artistName: '吴梦雪', albumName: '敕勒歌', duration: 318, instrumental: false, syncedLyrics: '[00:01.00]敕勒川，阴山下'}
+  const wrongSinger = {...correct, artistName: '野孩子', trackName: '敕勒川', duration: 314}
+  const picked = chooseAutomaticLyrics(video, [wrongSinger, correct])
+  assert.equal(picked?.id, 333976648)
+  // 歌手不一致时不自动采用。
+  assert.equal(chooseAutomaticLyrics(video, [wrongSinger]), undefined)
+  // 时长明显不符时不自动采用，列表里仍保留供手动选择。
+  assert.equal(chooseAutomaticLyrics(video, [{...correct, duration: 180}]), undefined)
+  // 歌名差两个字以上（超过「一个字」的限度）不自动采用。
+  assert.equal(chooseAutomaticLyrics(video, [{...correct, trackName: '敕勒歌谣'}, {...correct, trackName: '敕勒山河'}]), undefined)
+  // 两个字的歌名不能走这条路径。
+  const short = {...track, title: '吴梦雪《芒种》', durationSeconds: 250}
+  assert.equal(chooseAutomaticLyrics(short, [{...correct, trackName: '芒草', duration: 250}]), undefined)
 })

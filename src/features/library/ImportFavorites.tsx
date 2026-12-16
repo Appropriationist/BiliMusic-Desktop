@@ -9,7 +9,7 @@ import {isMobile} from '../../services/platform'
 import type {Playlist} from '../../domain/library'
 import {isSpotifyPlaylistLink, parseSongList, playlistLinkPlatform, type ImportPlaylist} from '../../services/playlistImportModel'
 import {readSpotifyPlaylistFile} from '../../services/spotifyPlaylistImport'
-import {bootPlaylistImport, clearPlaylistImport, newPlaylistImport, pausePlaylistImport, runPlaylistImport, usePlaylistImport} from '../../services/playlistImport'
+import {bootPlaylistImport, clearPlaylistImport, importPlaylistMetadata, pausePlaylistImport, runPlaylistImport, usePlaylistImport} from '../../services/playlistImport'
 import {Artwork} from '../../shared/Artwork'
 import {Select} from '../../shared/Select'
 import {formatDuration} from '../../shared/time'
@@ -17,6 +17,7 @@ import {ImportedPlaylistCompletion} from './ImportedPlaylistCompletion'
 import {ReplacementDialog} from './ReplacementDialog'
 import {FavoriteFolderImport} from './FavoriteFolderImport'
 import {SubscribedSeasonImport} from './SubscribedSeasonImport'
+import {importDialogInitialPage} from './importDialogState'
 import type {ImportedEntry, ImportedEntriesSnapshot} from '../../domain/importedEntry'
 
 type Source = 'bili' | 'seasons' | 'online' | 'text' | 'local' | 'spotify'
@@ -49,7 +50,7 @@ function ImportFavoritesFlow({onClose, onImported, onViewCollections}: Omit<Impo
     backgroundJob = usePlaylistImport(value => value.job),
     scope = usePlaylistImport(value => value.scope)
   const job = backgroundJob
-  const [page, setPage] = useState<Source | 'sources' | 'progress'>('sources')
+  const [page, setPage] = useState<Source | 'sources' | 'progress'>(() => importDialogInitialPage(backgroundJob))
   const [input, setInput] = useState(''),
     [name, setName] = useState(''),
     [busy, setBusy] = useState(false),
@@ -64,6 +65,7 @@ function ImportFavoritesFlow({onClose, onImported, onViewCollections}: Omit<Impo
   const spotifyFileInput = useRef<HTMLInputElement>(null)
   const cancelled = useRef(false),
     dialog = useRef<HTMLDivElement>(null)
+  const openedJobId = useRef(backgroundJob?.id)
   const spotifyPlaylist = spotifyPlaylists[spotifyIndex]
   const onlinePlatform = page === 'online' ? playlistLinkPlatform(input) : undefined
   const spotifyLink = page === 'online' && !onlinePlatform && isSpotifyPlaylistLink(input)
@@ -92,7 +94,16 @@ function ImportFavoritesFlow({onClose, onImported, onViewCollections}: Omit<Impo
     }
   }, [scope])
   useEffect(() => {
-    if (job) setPage('progress')
+    // Only a job started while this dialog is open should take over the
+    // dialog. A job left from an earlier import (done or paused) must not
+    // replace the source picker when the user opens "导入歌单" again.
+    if (job && job.id !== openedJobId.current) {
+      openedJobId.current = job.id
+      // Opening the dialog on a still-running job shows its progress; a new
+      // import started here has already switched to progress and its
+      // completion (same flow, now done) keeps that result on screen.
+      if (job.state !== 'done') setPage('progress')
+    }
   }, [job?.id])
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
@@ -181,12 +192,12 @@ function ImportFavoritesFlow({onClose, onImported, onViewCollections}: Omit<Impo
       if (cancelled.current || epoch !== accountEpoch()) return
       if (!playlist) return
       if (!playlist.songs.length) throw new Error('这份歌单没有可导入的歌曲')
-      await bootPlaylistImport()
-      if (cancelled.current || epoch !== accountEpoch()) return
-      newPlaylistImport(playlist, name || playlist.name)
       setPage('progress')
       if (playlist.unavailableCount) setError(playlist.source === 'spotify' ? `已跳过 ${playlist.unavailableCount} 个无法导入的条目` : `${playlist.unavailableCount} 首来源歌曲暂不可读取，已继续处理其他歌曲`)
-      void runPlaylistImport().then(() => refresh())
+      // Import the source metadata directly (no search); songs match a video
+      // only when played or prefetched just ahead in the background.
+      await importPlaylistMetadata(playlist, name || playlist.name)
+      if (!cancelled.current && epoch === accountEpoch()) void refresh()
     } catch (cause) {
       if (!cancelled.current) setError(commandErrorMessage(cause))
     } finally {
@@ -219,9 +230,12 @@ function ImportFavoritesFlow({onClose, onImported, onViewCollections}: Omit<Impo
         .map(row => row.entry?.trackId || row.chosen?.track.id)
         .filter(Boolean)
     ).size,
+    written = job?.rows.filter(row => Boolean(row.entry)).length || saved,
+    pending = job?.rows.filter(row => row.entry && !row.entry.trackId).length || 0,
     missing = job?.rows.filter(row => row.status === 'missing').length || 0,
-    processed = job?.rows.filter(row => row.status !== 'pending').length || 0
-  const results = job?.rows.map((row, index) => ({row, index})).filter(({row}) => `${row.song.title} ${row.song.artists.join(' ')}`.toLocaleLowerCase().includes(resultQuery.toLocaleLowerCase()) && (filter === 'all' || row.status === 'missing')) || []
+    waiting = pending || missing,
+    processed = job?.rows.filter(row => row.status !== 'pending' || Boolean(row.entry)).length || 0
+  const results = job?.rows.map((row, index) => ({row, index})).filter(({row}) => `${row.song.title} ${row.song.artists.join(' ')}`.toLocaleLowerCase().includes(resultQuery.toLocaleLowerCase()) && (filter === 'all' || row.status === 'missing' || (row.entry && !row.entry.trackId))) || []
   return (
     <div
       className={`playlist-import-backdrop${page === 'sources' ? ' source-picker' : ''}`}
@@ -458,7 +472,7 @@ function ImportFavoritesFlow({onClose, onImported, onViewCollections}: Omit<Impo
                         </span>
                         <div>
                           <h3>{job.name}</h3>
-                          <p>{`共 ${job.rows.length} 首 · 已保存 ${saved} 首${missing ? ' · 未匹配 ' + missing + ' 首' : ''}`}</p>
+                          <p>{`共 ${job.rows.length} 首 · 已写入 ${written} 首${waiting ? ` · 待匹配 ${waiting} 首` : ''}`}</p>
                         </div>
                         {running ? <LoaderCircle size={20} className="spin" /> : job.state === 'done' ? <Check size={22} /> : <Pause size={20} />}
                       </div>
@@ -485,7 +499,7 @@ function ImportFavoritesFlow({onClose, onImported, onViewCollections}: Omit<Impo
                               setVisible(40)
                             }}
                           >
-                            未匹配{missing ? ` ${missing}` : ''}
+                            待匹配{waiting ? ` ${waiting}` : ''}
                           </button>
                         </div>
                       }
@@ -530,8 +544,8 @@ function ImportFavoritesFlow({onClose, onImported, onViewCollections}: Omit<Impo
                                 {row.song.durationSeconds ? ` · ${formatDuration(row.song.durationSeconds)}` : ''}
                               </small>
                             </div>
-                            {<span className={`import-result-status status-${row.status}`}>{row.status === 'saved' ? '已导入' : row.status === 'matched' ? '已匹配' : row.status === 'missing' ? '未匹配' : '等待'}</span>}
-                            <button className="import-edit-choice" disabled={running || !row.entry || !job.session} onClick={() => setReplacement(row.entry)}>
+                            {<span className={`import-result-status status-${row.status}`}>{row.status === 'saved' ? '已导入' : row.status === 'matched' ? '已匹配' : row.status === 'missing' ? '未匹配' : row.entry ? '播放时匹配' : '等待'}</span>}
+                            <button className="import-edit-choice" disabled={!row.entry || !job.session} onClick={() => setReplacement(row.entry)} title="查找或更换视频">
                               <Search size={13} />
                               <span>{row.status === 'missing' ? '查找' : '更换'}</span>
                             </button>
@@ -543,7 +557,7 @@ function ImportFavoritesFlow({onClose, onImported, onViewCollections}: Omit<Impo
                           显示更多歌曲
                         </button>
                       )}
-                      {!results.length && <p className="import-hint">{filter === 'missing' ? '暂时没有未匹配的歌曲。' : '等待导入结果。'}</p>}
+                      {!results.length && <p className="import-hint">{filter === 'missing' ? '暂时没有待匹配的歌曲。' : '等待导入结果。'}</p>}
                     </div>
                   </>
                 )}
@@ -579,19 +593,13 @@ function ImportFavoritesFlow({onClose, onImported, onViewCollections}: Omit<Impo
                           继续导入
                         </button>
                       )}
-                      {job.state === 'done' && missing > 0 && (
-                        <button className="import-secondary" onClick={() => void runPlaylistImport(true).then(() => refresh())}>
-                          <RefreshCw size={15} />
-                          重试未匹配
-                        </button>
-                      )}
                       {job.state !== 'done' && (
                         <button className="import-secondary" onClick={endImport} title="保留已保存的歌曲，停止后续导入">
                           <Square size={14} />
                           结束导入
                         </button>
                       )}
-                      {saved > 0 && (
+                      {(saved > 0 || written > 0) && (
                         <button
                           className={job.state === 'done' ? 'import-primary' : 'import-secondary'}
                           onClick={() => {

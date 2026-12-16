@@ -270,7 +270,7 @@ pub async fn diagnostics_save_report(
     let (reply, receive) = tokio::sync::oneshot::channel();
     app.dialog()
         .file()
-        .set_file_name("BiliMusic-diagnostics.json")
+        .set_file_name("Vidless-diagnostics.json")
         .add_filter("JSON", &["json"])
         .save_file(move |path| {
             let _ = reply.send(path);

@@ -835,7 +835,7 @@ pub(super) fn main_window(window: &WebviewWindow) -> Result<(), PluginFailure> {
     if window.label() != "main" {
         return Err(PluginFailure::new(
             "permission_denied",
-            "此操作需要 BiliMusic 主窗口",
+            "此操作需要 Vidless 主窗口",
         ));
     }
     Ok(())
@@ -1051,7 +1051,7 @@ pub async fn extension_current_icon_theme(
     ) {
         return Err(PluginFailure::new(
             "permission_denied",
-            "此操作需要 BiliMusic 附属窗口",
+            "此操作需要 Vidless 附属窗口",
         ));
     }
     if host.safe_mode(window.app_handle())? {

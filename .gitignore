@@ -39,3 +39,6 @@ __pycache__/
 /src-tauri/vendor/tao/Cargo.lock
 
 /dist-large-screen/
+
+# Local investigation scratch files (screenshots, database backups, probe scripts)
+/_tmp/

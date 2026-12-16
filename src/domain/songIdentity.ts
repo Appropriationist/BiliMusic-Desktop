@@ -48,6 +48,10 @@ export const readableSongText = (text: string) => decodeSongText(text).toLowerCa
 
 export function songWords(text: string): string {
   return simplified(readableSongText(text))
+    // Apostrophes are elisions in English titles: Somebody's / Somebodys,
+    // Don't / Dont. Treat them as absent so uploader punctuation cannot turn
+    // an exact title into a fuzzy one.
+    .replace(/['’`´]/gu, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
     .replace(/\s+/g, ' ')
@@ -77,7 +81,7 @@ function replaceTitleLabels(text: string, opening: string, closing: string, repl
 }
 
 export function coreSongTitle(text: string): string {
-  return replaceTitleLabels(readableSongText(text), '（(【[', '）)】]', (whole, label) => (Object.values(editions).some(pattern => pattern.test(label)) || /(?:^(?:official\s*|)(?:mv|audio|lyrics?|video))|(?:官方|无损|音质|字幕|\b[248]k\b)/iu.test(label) ? ' ' : whole))
+  return replaceTitleLabels(readableSongText(text), '（(【[', '）)】]', (whole, label) => (Object.values(editions).some(pattern => pattern.test(label)) || contextTitleLabel.test(label) || /(?:^(?:official\s*|)(?:mv|audio|lyrics?|video))|(?:官方|无损|音质|字幕|\b[248]k\b)/iu.test(label) ? ' ' : whole))
     .replace(/(?:\b(?:live|remix|instrumental|karaoke|cover|sped[ -]?up|slowed)\b|现场版|演唱会版|伴奏版|翻唱版|加速版|降速版)/giu, ' ')
     .trim()
 }
@@ -125,10 +129,10 @@ export function songTitleIdentity(text: string) {
 /** Catalog-provided aliases and featured credits may improve recall. Edition
  * tags remain in the identity and are never silently converted to aliases. */
 export function primarySongTitle(title: string) {
-  return replaceTitleLabels(decodeSongText(title), '（(', '）)', (whole, label) => {
+  return replaceTitleLabels(decodeSongText(title), '（([', '）)]', (whole, label) => {
     // eslint-disable-next-line no-control-regex -- ASCII includes the control range and normalized whitespace stays neutral.
     const bilingual = /^[\x00-\x7f]+$/.test(label.replace(/\s/g, ' ')) && /[^\x00-\x7f]/.test(title.replace(whole, ''))
-    return /^\s*(?:feat\.?|ft\.?|featuring)\s/iu.test(label) || (bilingual && !songEditions(label).size) ? ' ' : whole
+    return /^\s*(?:feat\.?|ft\.?|featuring)\s/iu.test(label) || ((bilingual || contextTitleLabel.test(label)) && !songEditions(label).size) ? ' ' : whole
   })
     .replace(/\s(?:feat\.?|ft\.?|featuring)\s.+$/iu, '')
     .replace(/\s+/g, ' ')
@@ -166,6 +170,15 @@ const numberedTitle = (text: string) =>
 const presentationA = /^(?:私藏馆|音乐分享|音乐推荐|每日一歌|每日推荐|经典老歌|高音质|无损音质|无损|HiRes)[\s\p{P}\p{N}A-Z]*$/iu
 const presentationB = /^(?:Hi-Res|[48]K|高清|歌词版|纯享版|完整版|中字|中英字幕|双语字幕|MV|官方音源)[\s\p{P}\p{N}A-Z]*$/iu
 const isPresentation = (text: string) => presentationA.test(text) || presentationB.test(text)
+/**
+ * A bracket that says where a recording came from or which commercial edition
+ * it is, rather than being part of the song's name. Catalog titles carry these
+ * annotations ("Single Version", "Music from the HBO Original Series",
+ * "[From GTAVI: Original Score]"); uploads often omit or reword them, so the
+ * literal full title could never match the song. Edition tags (Live, Remix,
+ * Acoustic …) stay meaningful — callers check songEditions before removing.
+ */
+const contextTitleLabel = /^(?:from\s|music\s+from\b|.*\b(?:original\s+)?(?:score|soundtrack)\b|(?:single|album|radio|new|original|extended)\s+(?:version|mix|edit)\b|.*\b(?:motion picture|video game|television series)\b)/iu
 const cleanLabels = (text: string) =>
   text
     .replace(/【([^】【]*)】|\[([^[\]]*)\]|\(([^()]*)\)/g, (all: string, a?: string, b?: string, c?: string) => {
@@ -236,6 +249,28 @@ function metadataArtist(track: SongQueryInput) {
   return artist
 }
 
+/**
+ * A trailing bracket label, split without a backtracking regex.
+ *
+ * Returns the text before the label and the label including its brackets.
+ * Nested brackets are not consumed: "雨 (Live (2024))" stays whole.
+ */
+const closingToOpening: Record<string, string> = {')': '(', '）': '（', '】': '【', ']': '['}
+
+function trailingEdition(value: string): {head: string; label: string} | undefined {
+  let end = value.length
+  while (end > 0 && /\s/.test(value[end - 1])) end--
+  if (!end) return undefined
+  const opening = closingToOpening[value[end - 1]]
+  if (!opening) return undefined
+  const start = value.lastIndexOf(opening, end - 2)
+  if (start < 0) return undefined
+  const label = value.slice(start, end)
+  const body = label.slice(1, -1)
+  if (!body.trim() || [...body].some(character => '()（）【】[]'.includes(character))) return undefined
+  return {head: value.slice(0, start).trim(), label}
+}
+
 export function songQueries(track: SongQueryInput): SongQuery[] {
   const title = cleanLabels(numberedTitle(decodeSongText(track.title)))
   const artist = metadataArtist(track)
@@ -297,17 +332,97 @@ export function songQueries(track: SongQueryInput): SongQuery[] {
   // A separator is ambiguous: both “song - singer” and “singer - song” occur.
   const pair = /^(.{1,80}?)\s*[-–—]\s*(.{1,80})$/.exec(cleaned)
   if (pair) {
-    const [, left, right] = pair
+    // A long dash ("——") leaves another dash on one side; it separates the
+    // halves, it is not part of either name.
+    const left = trimEdges(pair[1]),
+      right = trimEdges(pair[2])
+    /*
+      Uploaders often concatenate "歌名-歌手" without spaces and then append a
+      caption after a wide gap: "如果有来生-谭维维  你给我一个人唱歌". The
+      caption is not part of the performer. Cut it at a run of two or more
+      spaces, but keep edition markers ("现场版", "Live") so a live recording
+      stays a live recording instead of becoming a studio match.
+    */
+    const captionSide = (value: string) => {
+      const gap = /\s{2,}/.exec(value)
+      if (!gap) return ''
+      const head = value.slice(0, gap.index).trim()
+      const tail = value.slice(gap.index).trim()
+      /*
+        Uploaders write "歌名-歌手  推荐语": a wide gap followed by a prose
+        caption belongs to the performer side (or, at least, is not a song
+        title). Only a CJK caption is folded away. In Latin text a double space
+        can be part of the title itself ("Hello  Goodbye"), and dropping
+        everything after it would invent a different song. A short tail is
+        more likely to be part of the title than a caption.
+      */
+      return head && [...tail].length >= 4 && !songEditions(tail).size && /[\u3400-\u9fff]/u.test(tail) ? head : ''
+    }
+    const withoutCaption = (value: string) => captionSide(value) || value
+    /*
+      A caption attaches to the performer side, so when exactly one side
+      carries one, the other side is the song. This orients "歌名-歌手  字幕"
+      without needing catalog metadata, and makes the dialog prefill ask the
+      right question the first time.
+    */
+    const leftCaption = captionSide(left),
+      rightCaption = captionSide(right)
+    const artistIdentity = songTextIdentity(artist)
+    /*
+      Whether one side is the performer, and which edition tag travels with
+      it. "谭维维（现场版）", "谭维维  现场版" and "现场版 谭维维" all name the
+      same live recording: the tag stays on the song, not in the artist name.
+      Bracket parsing is manual: a regex with nested optional groups is
+      super-linear on long uploader captions.
+    */
+    const performerSide = (value: string) => {
+      if (!artistIdentity) return undefined
+      let head = captionSide(value) || trimEdges(value)
+      const editions: string[] = []
+      while (true) {
+        const next = trailingEdition(head)
+        if (!next) break
+        editions.unshift(next.label)
+        head = next.head
+      }
+      const words = head.split(/\s+/).filter(Boolean)
+      for (let end = words.length; end >= 1; end--) {
+        const name = words.slice(0, end).join(' ')
+        if (songTextIdentity(name) !== artistIdentity) continue
+        const rest = words.slice(end).join(' ')
+        return {name, edition: [rest, ...editions].filter(Boolean).join(' ')}
+      }
+      return undefined
+    }
+    const songTitle = (otherSide: string, edition: string) => {
+      const song = withoutCaption(otherSide)
+      return song + (songEditions(song).size ? '' : versionSuffix(edition, song))
+    }
     if (artist) {
-      if (songTextIdentity(left) === songTextIdentity(artist)) add(right)
-      else if (songTextIdentity(right) === songTextIdentity(artist)) add(left)
+      const leftPerformer = performerSide(left),
+        rightPerformer = performerSide(right)
+      if (leftPerformer) add(songTitle(right, leftPerformer.edition), leftPerformer.name)
+      else if (rightPerformer) add(songTitle(left, rightPerformer.edition), rightPerformer.name)
       else add(cleaned)
-    } else if (/\s[-–—]\s/.test(cleaned)) {
-      add(left, right)
-      add(right, left)
+    } else if (leftCaption && !rightCaption) {
+      // "歌手  字幕-歌名" is rare; the caption still marks the performer side.
+      add(right, withoutCaption(left))
+      add(withoutCaption(left), right)
+    } else if (rightCaption && !leftCaption) {
+      add(left, withoutCaption(right))
+      add(withoutCaption(right), left)
     } else {
-      add(right, left)
-      add(left, right)
+      // Without catalog metadata the two orientations stay ambiguous; strip
+      // the caption from each side so the performer is not "譚維維  caption".
+      const leftTitle = withoutCaption(left),
+        rightTitle = withoutCaption(right)
+      if (/\s[-–—]\s/.test(cleaned)) {
+        add(leftTitle, rightTitle)
+        add(rightTitle, leftTitle)
+      } else {
+        add(rightTitle, leftTitle)
+        add(leftTitle, rightTitle)
+      }
     }
   } else {
     // Other common wrappers: 王菲：红豆 / 红豆（王菲）. Avoid arbitrary

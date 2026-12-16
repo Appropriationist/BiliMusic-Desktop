@@ -336,7 +336,7 @@ fn failed_overwrite_rolls_back_all_database_changes_and_keeps_snapshot() {
                 .unwrap()
                 .file_name()
                 .to_string_lossy()
-                .starts_with("BiliMusic-Backup-"))
+                .starts_with("Vidless-Backup-"))
             .count(),
         0
     );

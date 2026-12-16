@@ -12,7 +12,7 @@ fn err(e: impl std::fmt::Display) -> String {
 pub fn init(c: &Connection) -> rusqlite::Result<()> {
     c.execute_batch(include_str!("../../../migrations/0010_import_entries.sql"))
 }
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Song {
     pub source_id: String,
@@ -317,6 +317,67 @@ pub fn list(c: &Connection, playlist: &str) -> Result<Vec<Entry>, String> {
     }
     entries.sort_by(|a, b| a.order.cmp(&b.order).then(a.entry_id.cmp(&b.entry_id)));
     Ok(entries)
+}
+
+/// Fill metadata that an older import dropped, without touching the song's
+/// title, its selected track, mode, deletion state or any non-missing field.
+/// The caller supplies the revision it read, so a concurrent edit wins.
+pub fn fill_song_metadata(
+    c: &Connection,
+    entry_id: &str,
+    expected_revision: &str,
+    song: &Song,
+) -> Result<bool, String> {
+    init(c).map_err(err)?;
+    let old = read(c, entry_id)?;
+    if revision(&old) != expected_revision {
+        return Ok(false);
+    }
+    let Some(mut value) = selected(&old).filter(|value| !value.deleted) else {
+        return Ok(false);
+    };
+    let mut changed = false;
+    if value.song.artists.is_empty() && !song.artists.is_empty() {
+        value.song.artists = song.artists.clone();
+        changed = true;
+    }
+    if value.song.aliases.is_empty() && !song.aliases.is_empty() {
+        value.song.aliases = song.aliases.clone();
+        changed = true;
+    }
+    if value.song.duration_seconds.unwrap_or(0.0) <= 0.0
+        && song.duration_seconds.unwrap_or(0.0) > 0.0
+    {
+        value.song.duration_seconds = song.duration_seconds;
+        changed = true;
+    }
+    if value.song.album.as_deref().is_none_or(str::is_empty)
+        && let Some(album) = song.album.as_deref().filter(|album| !album.is_empty())
+    {
+        value.song.album = Some(album.to_owned());
+        changed = true;
+    }
+    if value.song.cover_url.as_deref().is_none_or(str::is_empty)
+        && let Some(cover) = song.cover_url.as_deref().filter(|url| !url.is_empty())
+    {
+        value.song.cover_url = Some(cover.to_owned());
+        changed = true;
+    }
+    if !changed {
+        return Ok(false);
+    }
+    if !valid_song(&value.song) {
+        return Err("歌曲信息无效".into());
+    }
+    let playlist = value.playlist_id.clone();
+    assign(
+        c,
+        entry_id,
+        &playlist,
+        &old,
+        Cell::Value(serde_json::to_value(value).map_err(err)?),
+    )?;
+    Ok(true)
 }
 
 pub(super) fn has_entries(c: &Connection, playlist: &str) -> rusqlite::Result<bool> {
@@ -1407,5 +1468,45 @@ mod tests {
         let before = registers(&b, false).unwrap();
         migrate_archive(&b, LIST).unwrap();
         assert_eq!(before, registers(&b, false).unwrap());
+    }
+    #[test]
+    fn filling_missing_metadata_keeps_manual_binding_order_and_revision_guard() {
+        let c = db();
+        seed(&c, LIST, "歌单", "netease", &rows()).unwrap();
+        edit(&c, 0, 7, "manual");
+        let entry = list(&c, LIST).unwrap().remove(0);
+        assert!(entry.song.artists.is_empty() == false); // seeded songs already have artists
+        let mut empty = rows();
+        for row in &mut empty {
+            row.song.artists.clear();
+            row.song.duration_seconds = None;
+            row.song.album = None;
+        }
+        let other = db();
+        seed(&other, LIST, "歌单", "netease", &empty).unwrap();
+        edit(&other, 0, 7, "manual");
+        let before = list(&other, LIST).unwrap();
+        let revision = before[1].revision.clone();
+        let mut filled = empty[1].song.clone();
+        filled.artists = vec!["补全歌手".into()];
+        filled.duration_seconds = Some(201.0);
+        filled.album = Some("补全专辑".into());
+        assert!(fill_song_metadata(&other, &before[1].entry_id, &revision, &filled).unwrap());
+        let after = list(&other, LIST).unwrap();
+        assert_eq!(after[1].song.artists, ["补全歌手"]);
+        assert_eq!(after[1].song.duration_seconds, Some(201.0));
+        assert_eq!(after[0].track_id, before[0].track_id);
+        assert_eq!(after[0].mode.as_deref(), Some("manual"));
+        assert_eq!(after.iter().map(|e| e.order).collect::<Vec<_>>(), vec![0, 1, 2]);
+        // A stale revision is ignored, never overwritten over a newer choice.
+        assert!(!fill_song_metadata(&other, &before[1].entry_id, &revision, &filled).unwrap());
+        // Already-present fields are never replaced.
+        let mut richer = filled.clone();
+        richer.artists = vec!["另一个歌手".into()];
+        richer.duration_seconds = Some(999.0);
+        assert!(!fill_song_metadata(&other, &before[1].entry_id, &before[1].revision, &richer).unwrap());
+        let final_entry = list(&other, LIST).unwrap().remove(1);
+        assert_eq!(final_entry.song.artists, ["补全歌手"]);
+        assert_eq!(final_entry.song.duration_seconds, Some(201.0));
     }
 }

@@ -51,7 +51,7 @@ import {commandErrorMessage, getDanmaku, getStoredLyrics, enrichStoredLyricLines
 import {LyricBiasConflict, lyricsWereCleared, type LyricLine, type StoredLyrics} from '../../domain/lyrics'
 import {hasTimedLyrics, lyricSupplementModes, nextLyricSupplement, type LyricSupplement} from '../../domain/lrc'
 import {candidateLines} from '../../domain/lrc'
-import {chooseAutomaticLyrics} from '../../domain/automaticLyrics'
+import {lookupAutomaticLyrics} from './automaticLookup'
 import {lyricSearchQuery} from './lyricSearchQuery'
 import {Artwork} from '../../shared/Artwork'
 import {MobilePartsPage} from '../library/MobilePartsPage'
@@ -408,24 +408,22 @@ export function LyricsView({open = true, duplicatePreview, chapters, fullscreenR
           artist, a close duration. Anything less certain is left as the button, so a
           wrong lyric is never applied silently.
 
-          `chooseAutomaticLyrics` is what batch matching uses; sharing it means the
-          automatic path and the manual one cannot disagree about what "the right
-          lyrics" means.
-        */
-        /*
-          Search with the parsed song identity, not the uploader's caption.
-
-          `current.title` is whatever the video was called — "【Hi-Res·无损】陈小春
-          《街角的晚风" — and handing that to the lyric search asks for a string that
-          exists nowhere. `lyricSearchQuery` runs it through the same parser the
-          rest of the app uses, so the request is for the song rather than the
-          caption. It is also what fills the dialog's fields, so the automatic path
-          and the manual one now ask the same question.
+          It tries every orientation the caption supports, through the shared
+          `lookupAutomaticLyrics` used by playback's background lookup. Asking only
+          `lyricSearchQuery` meant an ambiguous caption ("歌手 - 歌名" vs "歌名 - 歌手")
+          could fail on the first orientation while the second held an exact match.
         */
         const query = lyricSearchQuery(current, accountEpoch())
-        const found = await searchLyrics(query.title, query.artist || undefined, false, current.source)
+        const found = query.title.trim() || query.artist.trim()
+          ? await lookupAutomaticLyrics(
+              current,
+              next => searchLyrics(next.title, next.artist || undefined, false, current.source),
+              () => !cancelled && request === lyricRequest.current,
+              query
+            )
+          : {candidate: undefined}
         if (cancelled || request !== lyricRequest.current) return
-        const chosen = chooseAutomaticLyrics(current, found.candidates, query)
+        const chosen = found.candidate
         if (!chosen) return
         const linesToSave = candidateLines(chosen)
         if (!linesToSave.length) return

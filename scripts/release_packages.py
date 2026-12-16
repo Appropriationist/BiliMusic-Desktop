@@ -201,7 +201,7 @@ def verify_native(path, platform, version, certificate, architecture='arm64', bu
         with tempfile.TemporaryDirectory(prefix='bilimusic-release-mac-') as mount:
             command(['hdiutil', 'attach', '-readonly', '-nobrowse', '-mountpoint', mount, str(path)])
             try:
-                app = Path(mount) / 'BiliMusic.app'
+                app = Path(mount) / 'Vidless.app'
                 info = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
                 require(info['CFBundleIdentifier'] == 'app.resonance.desktop', 'Unexpected macOS identity')
                 require(info['CFBundleShortVersionString'] == version, 'Unexpected macOS version')
@@ -216,7 +216,7 @@ def verify_native(path, platform, version, certificate, architecture='arm64', bu
     elif platform == 'iOS':
         with zipfile.ZipFile(path) as archive:
             require(archive.testzip() is None, 'Corrupt IPA')
-            prefix = 'Payload/BiliMusic.app/'
+            prefix = 'Payload/Vidless.app/'
             info = plistlib.loads(archive.read(prefix + 'Info.plist'))
             require(info['CFBundleIdentifier'] == 'app.bilimusic.ios', 'Unexpected iOS identity')
             require(info['CFBundleShortVersionString'] == version, 'Unexpected iOS version')

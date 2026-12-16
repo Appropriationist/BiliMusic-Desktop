@@ -23,6 +23,7 @@ import {MetadataDialog} from './MetadataDialog'
 import {PlaylistPicker} from './PlaylistPicker'
 import {prepareEditableTrack} from './editableTrack'
 import {chooseTrackPlaylist, useTrackActions} from './trackActionStore'
+import {isPendingImportTrack} from '../../domain/importedPending'
 
 export {PlaylistButton, TrackMenuButton} from './TrackMenuButton'
 export function TrackActionsHost() {
@@ -32,6 +33,7 @@ export function TrackActionsHost() {
   const [editing, setEditing] = useState<Track | null>(null)
   const [description, setDescription] = useState<{bvid: string; title: string} | null>(null)
   const bvid = menu ? videoDescriptionBvid(menu.track.source) : undefined
+  const pendingImport = menu ? isPendingImportTrack(menu.track) : false
   const [matching, setMatching] = useState<Track | null>(null)
   const [error, setError] = useState('')
   const [removal, setRemoval] = useState<{playlistId: string; track: Track}>()
@@ -181,6 +183,7 @@ export function TrackActionsHost() {
                 </button>
                 <button
                   role="menuitem"
+                  disabled={menu.selection.every(isPendingImportTrack)}
                   onClick={() => {
                     closeMenu()
                     chooseTrackPlaylist(menu.selection!)
@@ -189,12 +192,12 @@ export function TrackActionsHost() {
                   <FolderPlus size={15} />
                   收藏到歌单…
                 </button>
-                {menu.selection.some(track => track.source.provider === 'bilibili') && (
+                {menu.selection.some(track => track.source.provider === 'bilibili' && !isPendingImportTrack(track)) && (
                   <button
                     role="menuitem"
                     onClick={() => {
                       closeMenu()
-                      chooseDownload(menu.selection!.filter(track => track.source.provider === 'bilibili'))
+                      chooseDownload(menu.selection!.filter(track => track.source.provider === 'bilibili' && !isPendingImportTrack(track)))
                     }}
                   >
                     <Download size={15} />
@@ -293,7 +296,7 @@ export function TrackActionsHost() {
             )}
             {menu.visibilityScope && <HideAction track={menu.track} scope={menu.visibilityScope} rules={visibilityRules} onDone={() => useTrackActions.setState({menu: null})} />}
             <ExtensionCommands placement="track.context" menu onInvoke={closeMenu} getSelection={() => ({tracks: [menu.track]})} />
-            <button role="menuitem" onClick={() => chooseTrackPlaylist([menu.track])}>
+            <button role="menuitem" disabled={pendingImport} onClick={() => chooseTrackPlaylist([menu.track])}>
               <FolderPlus size={15} />
               收藏到歌单…
             </button>
@@ -303,19 +306,19 @@ export function TrackActionsHost() {
               itself; offering to download it again is a menu that does not know
               where it was opened from.
             */}
-            {menu.track.source.provider === 'bilibili' && !menu.downloaded && (
+            {!pendingImport && menu.track.source.provider === 'bilibili' && !menu.downloaded && (
               <button role="menuitem" disabled={Boolean(menu.linkedVideo && menu.track.sourceExpired)} onClick={() => void download(menu.track, menu.visibilityScope, Boolean(menu.linkedVideo))}>
                 <Download size={15} />
                 下载歌曲
               </button>
             )}
-            {!menu.linkedVideo?.multipart && (
+            {!pendingImport && !menu.linkedVideo?.multipart && (
               <button role="menuitem" disabled={Boolean(menu.linkedVideo && menu.track.sourceExpired)} onClick={() => void edit(menu.track, false, Boolean(menu.linkedVideo))}>
                 <Pencil size={15} />
                 编辑歌曲信息
               </button>
             )}
-            {menu.editLyrics && !menu.linkedVideo?.multipart && (
+            {!pendingImport && menu.editLyrics && !menu.linkedVideo?.multipart && (
               <button role="menuitem" disabled={menu.track.sourceExpired} onClick={() => void edit(menu.track, true, Boolean(menu.linkedVideo))}>
                 <Captions size={15} />
                 匹配或更换歌词

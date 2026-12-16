@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Build a playlist out of a singer's catalogue list.
  *
  * Two limits, both because "all of them" is the wrong answer:
@@ -26,6 +26,7 @@ import {
 } from '../../services/desktopApi'
 import {toTrack} from '../../services/collectionTrack'
 import {labelTrackWithSong} from '../../services/trackIdentity'
+import {pickVersionPart} from './versionPart'
 
 /** Most songs one click will add. Beyond this the list is not what was on screen. */
 const MAX_SONGS = 50
@@ -104,7 +105,7 @@ export async function buildSingerPlaylist(
           continue
         }
         const detail = await getVideoParts(best.bvid)
-        const part = detail.parts[0]
+        const part = pickVersionPart(detail, song)
         if (!part) {
           bump('skipped')
           continue

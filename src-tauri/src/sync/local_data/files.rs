@@ -86,11 +86,11 @@ pub fn build(c: &Connection, scope: Scope, data: &Library) -> Result<Bundle, Str
         backup_size: backup_json.len(),
     };
     Ok(Bundle {
-        folder_name: format!("BiliMusic-Backup-{stamp}"),
+        folder_name: format!("Vidless-Backup-{stamp}"),
         manifest_json: serde_json::to_string_pretty(&manifest).map_err(|_| "无法编码备份清单")?,
         backup_json,
         counts,
-        timestamp_with_seconds: format!("BiliMusic-Backup-{seconds}"),
+        timestamp_with_seconds: format!("Vidless-Backup-{seconds}"),
     })
 }
 

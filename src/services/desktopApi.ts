@@ -1,6 +1,7 @@
-﻿import type {DiagnosticSource} from './diagnostics'
+import type {DiagnosticSource} from './diagnostics'
 import {withTrackTitle} from '../domain/sourceTitle'
 import {sourceTrack} from '../domain/importedPresentation'
+import {isPendingImportTrack, mergeImportedTracks} from '../domain/importedPending'
 import type {ImportedEntriesSnapshot} from '../domain/importedEntry'
 import type {BiliComment, CommentPage} from '../domain/comments'
 export type {BiliComment, CommentPage} from '../domain/comments'
@@ -372,16 +373,46 @@ export const createLinkedPlaylist = (name: string) => write<Playlist>('bili_link
 export async function listPlaylistTracks(playlistId: string): Promise<Track[]> {
   if (!inDesktopShell) return []
   const epoch = accountEpoch()
-  const records = await invoke<StoredTrack[]>('playlist_tracks', {playlistId})
-  const snapshot = playlistId.startsWith('import:') ? await invoke<ImportedEntriesSnapshot>('playlist_import_entries', {playlistId}) : undefined
+  const imported = playlistId.startsWith('import:')
+  const [records, snapshot, order] = await Promise.all([
+    invoke<StoredTrack[]>('playlist_tracks', {playlistId}),
+    imported ? invoke<ImportedEntriesSnapshot>('playlist_import_entries', {playlistId}) : Promise.resolve(undefined),
+    imported ? invoke<unknown>('playlist_import_order', {playlistId}).catch(() => undefined) : Promise.resolve(undefined)
+  ])
   if (epoch !== accountEpoch()) throw new Error('ACCOUNT_SESSION_EXPIRED')
-  const entries = new Map(snapshot?.entries.filter(entry => entry.trackId).map(entry => [entry.trackId!, entry]))
-  return records.map(record => withTrackTitle({...fromStoredTrack(record), importedEntry: entries.get(record.id)}))
+  const boundEntries = new Map(snapshot?.entries.filter(entry => entry.trackId).map(entry => [entry.trackId!, entry]))
+  const tracks = records.map(record => withTrackTitle({...fromStoredTrack(record), importedEntry: boundEntries.get(record.id)}))
+  if (!snapshot?.entries.length) return tracks
+  return mergeImportedTracks(tracks, snapshot.entries, Array.isArray(order) ? order.filter((id): id is string => typeof id === 'string') : undefined)
 }
 export const addTracksToPlaylist = (playlistId: string, trackIds: string[], append = false) => write<void>('playlist_add_tracks', {playlistId, trackIds, append})
 export const addTrackToPlaylist = (playlistId: string, trackId: string) => write<void>('playlist_add_track', {playlistId, trackId})
-export const removeTrackFromPlaylist = (playlistId: string, trackId: string) => write<void>('playlist_remove_track', {playlistId, trackId})
-export const removeTracksFromPlaylist = (playlistId: string, trackIds: string[]) => write<void>('playlist_remove_tracks', {playlistId, trackIds})
+async function removePendingImportedTrack(playlistId: string, trackId: string) {
+  const epoch = accountEpoch()
+  const entryId = trackId
+  const snapshot = await invoke<ImportedEntriesSnapshot>('playlist_import_entries', {playlistId})
+  const entry = snapshot.entries.find(value => value.entryId === entryId)
+  if (!entry) return
+  if (entry.trackId) {
+    await write<void>('playlist_remove_track', {playlistId, trackId: entry.trackId})
+    return
+  }
+  await invoke<ImportedEntriesSnapshot>('playlist_import_remove_missing', {expectedSession: snapshot.session, playlistId, entryId, expectedRevision: entry.revision})
+  if (epoch !== accountEpoch()) return
+  window.dispatchEvent(new Event('bilimusic-data-changed'))
+  window.dispatchEvent(new Event('bilimusic-import-updated'))
+}
+export async function removeTrackFromPlaylist(playlistId: string, trackId: string) {
+  if (isPendingImportTrack({id: trackId})) return removePendingImportedTrack(playlistId, trackId)
+  return write<void>('playlist_remove_track', {playlistId, trackId})
+}
+export async function removeTracksFromPlaylist(playlistId: string, trackIds: string[]) {
+  const pending = trackIds.filter(trackId => isPendingImportTrack({id: trackId}))
+  const ordinary = trackIds.filter(trackId => !isPendingImportTrack({id: trackId}))
+  for (const trackId of pending) await removePendingImportedTrack(playlistId, trackId)
+  if (!ordinary.length) return
+  return write<void>('playlist_remove_tracks', {playlistId, trackIds: ordinary})
+}
 export const reorderPlaylist = (playlistId: string, expected: string[], ordered: string[]) => write<void>('playlist_reorder', {playlistId, expected, ordered})
 export async function replacePlaylistVideo(playlistId: string, previous: string, track: Track, keepExisting?: boolean) {
   const saved = await scopedInvoke<boolean>('playlist_replace_video', {playlistId, previous, track: toTrackInput(track), keepExisting})

@@ -420,7 +420,7 @@ impl PluginPage {
             } => {
                 let shown_title: String = title.chars().take(100).collect();
                 let mut builder = WindowBuilder::new(&app, &label)
-                    .title(format!("BiliMusic 插件 · {shown_title}"))
+                    .title(format!("Vidless 插件 · {shown_title}"))
                     .inner_size(width, height)
                     .min_inner_size(420.0, 320.0)
                     .center()

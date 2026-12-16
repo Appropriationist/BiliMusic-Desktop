@@ -46,6 +46,14 @@ const SPEED_TOLERANCE: f64 = 0.008;
 /// A long upload whose title mentions a music video is usually the MV cut.
 const MV_LENGTH_RATIO: f64 = 1.5;
 
+/// Titles that name a live performance. A studio take and a live take of the
+/// same song legitimately differ in length by about 5%, which is also the
+/// 0.95x speed factor. A speed penalty must not be inferred across editions.
+const LIVE_EDITION_MARKERS: [&str; 12] = [
+    "live", "现场", "演唱会", "live版", "concert", "不插电", "之夜", "晚会", "音乐节", "跨年",
+    "盛典", "我是歌手",
+];
+
 /// Play counts at or above this read as an established upload.
 const POPULAR_PLAYS: u64 = 1_000_000;
 
@@ -214,7 +222,17 @@ pub fn score_candidate(candidate: &ScoreCandidate, target: &ScoreTarget) -> Scor
             */
             score -= 60.0;
             why.push(if candidate.duration_seconds > COMPILATION_SECONDS { "合集".to_owned() } else { "合集(超长)".to_owned() });
-        } else if let Some(factor) = speed_factor(ratio) {
+        } else if let Some(factor) = speed_factor(ratio)
+            .filter(|_| !(hits(&candidate.title, &LIVE_EDITION_MARKERS) != hits(&target.title, &LIVE_EDITION_MARKERS)))
+        {
+            /*
+              A live recording and its studio release differ in length by a few
+              percent for musical reasons. Reading that as a sped-up upload
+              penalised every clean studio take of a live-titled row (4:08 vs
+              4:23 is ratio 0.944, within 0.95x), while the actual live source
+              collected the exact-duration bonus. Speed is only a playback-rate
+              statement when both sides describe the same kind of recording.
+            */
             score -= 45.0;
             why.push(format!("变速{factor}x"));
         } else if (ratio - 1.0).abs() <= EXACT_TOLERANCE {
@@ -410,6 +428,39 @@ mod tests {
         assert_eq!(verdict.score, -60.0);
         assert!(verdict.why.iter().any(|reason| reason.starts_with("变速")));
         assert!(!verdict.why.contains(&"时长偏离".to_owned()));
+    }
+
+    /// 4:08 against a 4:23 live target is ratio 0.944, inside the 0.95x speed
+    /// band. Calling the studio recording "sped up by 0.95" because the
+    /// catalogue asked for a live take was the main reason clean high-quality
+    /// studio uploads scored below a 4:22 live clip.
+    #[test]
+    fn a_studio_take_is_not_sped_up_relative_to_a_live_target() {
+        let live = ScoreTarget {
+            title: "如果有来生 (Live)".into(),
+            artist: "谭维维".into(),
+            duration_seconds: 263.0,
+        };
+        let verdict = score_candidate(
+            &candidate("【4K Hi-Res】如果有来生-谭维维", "你去巴黎我在北京", 248, 1_036_064, 130),
+            &live,
+        );
+        assert!(!verdict.why.iter().any(|reason| reason.starts_with("变速")), "{:?}", verdict.why);
+        assert!(verdict.why.contains(&"时长偏离".to_owned()));
+        assert!(!verdict.passed);
+
+        // The same two durations with the same edition on both sides are still
+        // judged as a speed-adjusted upload.
+        let studio_target = ScoreTarget {
+            title: "如果有来生".into(),
+            artist: "谭维维".into(),
+            duration_seconds: 263.0,
+        };
+        let studio = score_candidate(
+            &candidate("如果有来生 加速版", "某人", 248, 0, 130),
+            &studio_target,
+        );
+        assert!(studio.why.iter().any(|reason| reason.starts_with("变速")), "{:?}", studio.why);
     }
 
     #[test]

@@ -1,0 +1,6 @@
+{
+  "kind": "changed",
+  "platforms": ["all"],
+  "summary": "Atom Material 图标新增「打乱歌单」列表混合图标，覆盖 152 个语义槽位。",
+  "detail": "新增的 list-shuffle 使用三条歌单横线和交叉箭头，适配浅色与深色模式。"
+}

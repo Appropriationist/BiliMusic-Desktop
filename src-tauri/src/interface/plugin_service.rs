@@ -763,8 +763,8 @@ async fn callback(listener: TcpListener, state: &str) -> Result<String, PluginFa
             .flatten()
             .and_then(|target| parse_callback(&target, state));
         let (status, message) = match &value {
-            Some(Ok(_)) => ("200 OK", "已收到授权结果，请返回 BiliMusic。"),
-            Some(Err(_)) => ("400 Bad Request", "授权未完成，请返回 BiliMusic。"),
+            Some(Ok(_)) => ("200 OK", "已收到授权结果，请返回 Vidless。"),
+            Some(Err(_)) => ("400 Bad Request", "授权未完成，请返回 Vidless。"),
             None => ("404 Not Found", "请求无效。"),
         };
         let response = format!(

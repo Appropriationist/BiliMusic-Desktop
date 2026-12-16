@@ -97,7 +97,7 @@ impl LrclibProvider {
             client: Client::builder()
                 .connect_timeout(Duration::from_secs(3))
                 .timeout(Duration::from_secs(6))
-                .user_agent("Mozilla/5.0 BiliMusic/0.2.8")
+                .user_agent("Mozilla/5.0 Vidless/0.2.8")
                 .build()?,
             api_origin: API_ORIGIN.into(),
             fallback_origin: "https://music.163.com".into(),

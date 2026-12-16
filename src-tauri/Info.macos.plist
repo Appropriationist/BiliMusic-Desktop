@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>在你确认后，BiliMusic 可以让已获授权的插件对麦克风进行短时采样。</string>
+	<string>在你确认后，Vidless 可以让已获授权的插件对麦克风进行短时采样。</string>
 </dict>
 </plist>

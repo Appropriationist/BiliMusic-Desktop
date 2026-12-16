@@ -49,6 +49,25 @@ test('采样说明、双语括号不把搜索词无限加长，Live仍保留', (
 test('来源的电视剧说明不能当作曲名别名，把同剧其他歌曲匹配进来', () => {
   assert.equal(chooseImportMatch({...song, aliases: ['电视剧《某某》片头曲']}, [choice(1, '周杰伦 电视剧《某某》片头曲 其他歌曲')]), undefined)
 })
+test('教学谱例不自动采用，真实音乐上传可用', () => {
+  const queen = {sourceId: 'netease:1', title: 'Killer Queen', artists: ['Queen'], durationSeconds: 180}
+  const lesson = choice(1, '【摇滚乐金曲】Killer Queen_Queen乐队--动态简谱', 180)
+  const upload = choice(2, 'Queen - Killer Queen', 180)
+  assert.equal(chooseImportMatch(queen, [lesson]), undefined)
+  assert.equal(chooseImportMatch(queen, [lesson, upload]).track.source.cid, 2)
+  const mj = {sourceId: 'netease:2', title: 'Bad', artists: ['Michael Jackson'], durationSeconds: 245}
+  assert.equal(chooseImportMatch(mj, [choice(1, 'Michael Jackson-Bad 贝斯谱&教程', 245)]), undefined)
+  assert.ok(chooseImportMatch(mj, [choice(1, 'Michael Jackson-Bad 贝斯谱&教程', 245), choice(2, 'Michael Jackson - Bad', 245)]))
+  // A soundtrack upload is a real recording, not a lesson.
+  assert.ok(chooseImportMatch(queen, [choice(3, 'Queen - Killer Queen (Original Score)', 180)]))
+})
+test('来源/商业版本括注不参与精确匹配，Live 等版本仍然保留', () => {
+  const ga = {...song, title: 'Popular (Music from the HBO Original Series)', artists: ['The Weeknd']}
+  assert.equal(importKeyword(ga, true), 'Popular')
+  assert.ok(chooseImportMatch(ga, [choice(1, 'The Weeknd - Popular (Official Audio)')]))
+  assert.equal(chooseImportMatch({...song, title: '晴天 (Live)', artists: ['周杰伦']}, [choice(1, '周杰伦《晴天》')]), undefined)
+  assert.equal(importKeyword({...song, title: "Don't Stop 'Til You Get Enough (Single Version)", artists: ['Michael Jackson']}, false), "Don't Stop 'Til You Get Enough Michael Jackson")
+})
 test('QQ original aliases never discard orchestral and instrumental version requirements', () => {
   for (const suffix of ['Orch', 'Orchestral', '管弦版', 'Inst.']) {
     const source = {sourceId: 'qq:1', title: `River Flows (${suffix})`, artists: ['Artist'], durationSeconds: 198, aliases: ['River Flows']}
