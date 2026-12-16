@@ -197,6 +197,7 @@ pub fn run() {
             tray_player::tray_player_snapshot,
             #[cfg(desktop)]
             tray_player::tray_player_action,
+            #[cfg(desktop)]
             tray_player::tray_panel_height,
             #[cfg(desktop)]
             mini_player::desktop_mini_state,

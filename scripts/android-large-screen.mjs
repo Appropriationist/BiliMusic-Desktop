@@ -1,5 +1,6 @@
 // Build a disposable source snapshot. Never rewrite the phone's generated app.
 import {cp, mkdir, readFile, readdir, rm, symlink} from 'node:fs/promises'
+import {readFileSync} from 'node:fs'
 import {spawnSync} from 'node:child_process'
 import {basename, join, resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -13,7 +14,10 @@ const cache = process.env.CARGO_TARGET_DIR ? resolve(root, process.env.CARGO_TAR
 const env = {...process.env, CARGO_TARGET_DIR: cache}
 const excluded = new Set(['.git', '.env', 'node_modules', 'target', 'gen', 'build', '.gradle', '.build', '.swiftpm', '.tauri', '.android-icons', '.ios-icons', '.DS_Store'])
 function run(command, args) {
-  const result = spawnSync(command, args, {cwd: workspace, env, stdio: 'inherit'})
+  // Windows cannot spawn npm.cmd without a shell; run it through cmd like the
+  // other Android helper does. Passing the command as a single argument keeps
+  // spaces in the workspace path intact.
+  const result = spawnSync(command, args, {cwd: workspace, env, stdio: 'inherit', shell: process.platform === 'win32'})
   if (result.error) throw result.error
   if (result.status !== 0) throw Error(`Build command failed (${result.status}): ${command}`)
 }
@@ -43,11 +47,26 @@ const outputs = join(workspace, 'src-tauri/gen/android/app/build/outputs/apk/uni
 const apks = (await readdir(outputs)).filter(name => name.endsWith('.apk'))
 if (apks.length !== 1) throw new Error(`Expected one large-screen APK in ${outputs}`)
 const apk = join(outputs, apks[0])
-const zip = spawnSync('unzip', ['-Z1', apk], {encoding: 'utf8'})
-if (zip.error) throw zip.error
-const entries = zip.stdout?.split(/\r?\n/) ?? []
+// `unzip` is not present on a stock Windows machine. Read the ZIP central
+// directory directly so the same verification works on every platform.
+const apkBytes = readFileSync(apk)
+const entries = []
+const endSignature = 0x06054b50
+let end = apkBytes.length - 22
+while (end >= Math.max(0, apkBytes.length - 65557) && apkBytes.readUInt32LE(end) !== endSignature) end--
+if (end < 0) throw new Error('APK ZIP end record missing')
+const entryCount = apkBytes.readUInt16LE(end + 10)
+let cursor = apkBytes.readUInt32LE(end + 16)
+for (let index = 0; index < entryCount; index++) {
+  if (apkBytes.readUInt32LE(cursor) !== 0x02014b50) throw new Error('APK ZIP central directory is corrupt')
+  const nameLength = apkBytes.readUInt16LE(cursor + 28)
+  const extraLength = apkBytes.readUInt16LE(cursor + 30)
+  const commentLength = apkBytes.readUInt16LE(cursor + 32)
+  entries.push(apkBytes.toString('utf8', cursor + 46, cursor + 46 + nameLength))
+  cursor += 46 + nameLength + extraLength + commentLength
+}
 const abis = new Set(entries.map(name => /^lib\/([^/]+)\/[^/]+\.so$/.exec(name)?.[1]).filter(Boolean))
-if (zip.status !== 0 || abis.size !== selected.abis.length || !selected.abis.every(abi => entries.includes(`lib/${abi}/libbilimusic_lib.so`))) {
+if (abis.size !== selected.abis.length || !selected.abis.every(abi => entries.includes(`lib/${abi}/libbilimusic_lib.so`))) {
   throw new Error(`APK must contain exactly these native builds: ${selected.abis.join(', ')}`)
 }
 const destination = join(root, `artifacts/BiliMusic-${version}-Android-LargeScreen`)
