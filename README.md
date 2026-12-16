@@ -1,6 +1,10 @@
 # Vidless
 
-**有声音，没画面。** 用 B 站上传的音乐作为音源，用 QQ 音乐曲库来搜歌的跨平台音乐播放器。
+**Listen to the video. No picture.**
+
+Vidless = vid (video) + -less (without): a cross-platform music player that uses Bilibili videos as its audio source and searches songs through the QQ Music catalog. Available for Windows, Android phones/tablets, and Android TV / car screens.
+
+**听视频，只听声音。** Vidless = vid（视频）+ -less（去掉）：用 B 站上传的音乐作为音源，用 QQ 音乐曲库来搜歌的跨平台音乐播放器。
 
 支持 **Windows 桌面**、**Android 手机 / 平板** 和 **Android 大屏 / 车机**。歌单、收藏、听歌记录和部分偏好可以在设备之间同步。
 
