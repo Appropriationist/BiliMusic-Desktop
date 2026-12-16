@@ -23,6 +23,7 @@ const compiled = await build({
           accountScope: `export const accountEpoch=()=>globalThis.panelEpoch||0`,
           desktopApi: `export const FAVORITES_PLAYLIST_ID='system:favorites';export const commandErrorMessage=e=>e.message||String(e);export const replacePlaylistVideo=(...args)=>globalThis.panelApi.replace(...args)`,
           importedPlayback: `export const refreshImportedPlayback=()=>{}`,
+          playlistPlayback: `export const refreshPlaylistPlayback=(...args)=>globalThis.panelApi.refreshPlaylist?.(...args)`,
           playerStore: `export const playbackIntent=()=>0;export const updatePlaybackFavorites=changes=>globalThis.panelApi.updateFavorites(changes);export const usePlayerStore={getState:()=>({play:(...args)=>globalThis.panelApi.play(...args)})}`,
           Artwork: `export const Artwork='artwork'`,
           CollectionDialog: `export const CollectionDialog='dialog'`
@@ -30,7 +31,7 @@ const compiled = await build({
         b.onResolve({filter: /^react$/}, () => ({path: 'react', namespace: 'panel'}))
         b.onResolve({filter: /^react\/jsx-runtime$/}, () => ({path: 'jsx', namespace: 'panel'}))
         b.onResolve({filter: /\/shared\/icons$/}, () => ({path: 'icons', namespace: 'panel'}))
-        b.onResolve({filter: /\/(playlistImport|importedEntries|accountScope|desktopApi|playerStore|importedPlayback|Artwork|CollectionDialog)$/}, a => ({path: a.path.split('/').at(-1), namespace: 'panel'}))
+        b.onResolve({filter: /\/(playlistImport|importedEntries|accountScope|desktopApi|playerStore|importedPlayback|playlistPlayback|Artwork|CollectionDialog)$/}, a => ({path: a.path.split('/').at(-1), namespace: 'panel'}))
         b.onLoad({filter: /.*/, namespace: 'panel'}, a => ({contents: mods[a.path], loader: 'js'}))
       }
     }
@@ -275,4 +276,26 @@ test('favorites replacement clears the old heart and sets the new heart after sa
     [currentTrack.id, false],
     [choice.track.id, true]
   ])
+})
+test('ordinary playlist replacement refreshes the player queue and current track', async () => {
+  const currentTrack = {...choice.track, id: 'old-source', title: '原来的歌'}
+  const calls = []
+  const h = await ready({
+    entry: undefined,
+    playlistId: 'my-playlist',
+    currentTrack,
+    onSaved() {
+      calls.push(['saved', choice.track.id])
+    }
+  })
+  globalThis.panelApi.replace = async () => true
+  globalThis.panelApi.refreshPlaylist = (...args) => calls.push(args)
+  await h.get(`选择视频 ${item.title}`).props.onClick()
+  await tick()
+  assert.equal(calls.length, 2)
+  assert.equal(calls[0][0], currentTrack)
+  assert.equal(calls[0][1], choice.track)
+  assert.equal(calls[0][2], 0)
+  assert.equal(calls[0][3], undefined)
+  assert.deepEqual(calls[1], ['saved', choice.track.id])
 })

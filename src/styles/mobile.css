@@ -1,6 +1,7 @@
 .library-track-actions { display:flex;gap:2px;justify-content:flex-end; }
 .mobile-play-option { display: none !important; }
 .mobile-library-toggle, .mobile-library-close, .mobile-library-scrim, .mobile-nav-label { display: none; }
+.mobile-search-back { display:none; }
 /* The browse background continues through Android's transparent status bar. */
 :root[data-layout="mobile"][data-platform="android"] .app-shell > .content-stage { background: transparent; }
 @media (max-width: 960px) {
@@ -126,6 +127,10 @@
   .mobile-page-heading button,.mobile-search-entry { border:0;background:transparent;color:var(--ink);width:40px;height:42px;display:grid;place-items:center; }
   .topbar:not(.searching) .search-field,.topbar .topbar-actions { display:none; }
   .topbar.searching .mobile-page-heading,.topbar.searching .mobile-search-entry { display:none; }
+  .topbar .mobile-search-back { display:none; }
+  .topbar.searching.has-search-back { grid-template-columns:40px minmax(0,1fr);gap:4px;padding-inline:6px; }
+  .topbar.searching.has-search-back .mobile-search-back { display:grid;place-items:center;grid-column:1;grid-row:1;width:40px;height:42px;padding:0;color:var(--ink);background:transparent;border:0; }
+  .topbar.searching.has-search-back .search-field { grid-column:2;animation:none; }
   .topbar.searching .search-field { grid-column:1/-1;animation:topbar-search-in 180ms cubic-bezier(.22,1,.36,1); }
   .library-track { grid-template-columns:44px minmax(0,1fr) 76px;gap:9px;padding:9px 6px;min-width:0; }
   .library-art { width:44px;height:44px; }.library-track > .library-track-actions { grid-column:auto;flex-wrap:nowrap;gap:0; }
@@ -276,7 +281,7 @@
 }
 @media(max-width:960px) {
   :root[data-layout="mobile"] .rail-nav {
-    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;min-width:0;gap:0;
+    display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-columns:none;width:100%;min-width:0;gap:0;
   }
   :root[data-layout="mobile"] .rail-button {
     width:100%;min-width:0;max-width:64px;justify-self:center;padding:4px 0;

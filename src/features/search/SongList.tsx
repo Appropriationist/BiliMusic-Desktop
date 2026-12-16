@@ -48,6 +48,8 @@ import {pickVersionPart} from './versionPart'
 import {readCachedSearch, writeCachedSearch} from '../../services/searchCache'
 import {SongVersionList} from './SongVersionList'
 import {buildSingerPlaylist, useSingerPlaylist} from './singerPlaylist'
+import {isMobile} from '../../services/platform'
+import {MobilePage} from '../../shared/MobilePage'
 import './song-list.css'
 
 export function SongList({
@@ -66,6 +68,9 @@ export function SongList({
 }) {
   const trimmed = query.trim()
   const [opened, setOpened] = useState<CatalogSong | null>(null)
+  const close = () => {
+    setOpened(null)
+  }
   /*
     A singer filter, applied by re-running the search under the singer's name.
 
@@ -163,16 +168,17 @@ export function SongList({
     // It is read here because the version page renders before the list below has
     // computed its own copy.
     const fromList = songs.data?.pages.flatMap(page => page.songs) ?? []
-    return (
+    const page = (
       <SongVersionsPage
         song={opened}
         siblings={fromList}
-        onBack={() => setOpened(null)}
+        onBack={close}
         onPlayVersion={onPlayVersion}
         onAddToPlaylist={onAddToPlaylist}
         onDownload={onDownload}
       />
     )
+    return isMobile ? <MobilePage title="歌曲版本" onBack={close} className="song-versions-page-mobile">{page}</MobilePage> : page
   }
 
   if (songs.isPending) {
@@ -272,7 +278,9 @@ export function SongList({
           song={song}
           index={index}
           siblings={items}
-          onOpen={() => setOpened(song)}
+          onOpen={() => {
+            setOpened(song)
+          }}
           onPlayVersion={onPlayVersion}
         />
       ))}

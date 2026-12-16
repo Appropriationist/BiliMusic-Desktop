@@ -280,6 +280,7 @@ export function App() {
   const [libraryTab, setLibraryTab] = useState<'saved' | 'recent'>('saved')
   const [query, setQuery] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
+  const searchOrigin = useRef(HOME_NAV)
   const searchScroll = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (searchScroll.current) searchScroll.current.scrollTop = 0
@@ -612,6 +613,7 @@ export function App() {
   }
 
   const openSearch = (value?: string, keepInputFocus = false) => {
+    if (activeNav !== '探索') searchOrigin.current = activeNav
     resetCollection()
     setActiveNav('探索')
     setLyricsOpen(false)
@@ -622,6 +624,13 @@ export function App() {
       setSubmittedQuery(value.trim())
       setSearchFocused(keepInputFocus)
     }
+  }
+  const leaveSearch = () => {
+    const origin = activeNav !== '探索' ? activeNav : searchOrigin.current === '探索' ? HOME_NAV : searchOrigin.current
+    searchOrigin.current = HOME_NAV
+    setSearchFocused(false)
+    resetCollection()
+    setActiveNav(origin)
   }
   useEffect(() => {
     const navigate = (event: Event) => {
@@ -803,7 +812,7 @@ export function App() {
       }
       if (activeNav === '探索' && submittedQuery) {
         event.preventDefault()
-        openSearch('')
+        leaveSearch()
         return
       }
       if (activeNav !== HOME_NAV) {
@@ -1125,7 +1134,12 @@ export function App() {
                 <h1>{pluginId ? '插件详情' : activeNav}</h1>
               </header>
             ) : (
-              <form className={`topbar ${searchActive ? 'searching' : ''}${exploreLandingActive ? ' explore-topbar' : ''}${selectedCollection ? ' scoped-content-search' : ''}`} onSubmit={submitSearch}>
+              <form className={`topbar ${searchActive ? 'searching' : ''}${searchActive && submittedQuery ? ' has-search-back' : ''}${exploreLandingActive ? ' explore-topbar' : ''}${selectedCollection ? ' scoped-content-search' : ''}`} onSubmit={submitSearch}>
+                {searchActive && submittedQuery && (
+                  <button type="button" className="mobile-search-back" aria-label="返回上一页" onClick={leaveSearch}>
+                    <ArrowLeft size={18} />
+                  </button>
+                )}
                 <div className="mobile-page-heading">
                   {(libraryDetail || selectedCollection) && (
                     <button type="button" aria-label="返回上一页" onClick={selectedCollection ? closeCollection : closeLibraryPage}>
@@ -1142,7 +1156,7 @@ export function App() {
                       type="button"
                       disabled={!selectedCollection && !libraryDetail && activeNav === HOME_NAV}
                       aria-label={libraryDetail || selectedCollection || (searchActive && submittedQuery) ? '返回上一页' : '返回主页'}
-                      onClick={selectedCollection ? closeCollection : libraryDetail ? closeLibraryPage : searchActive && submittedQuery ? () => openSearch('') : () => setActiveNav(HOME_NAV)}
+                      onClick={selectedCollection ? closeCollection : libraryDetail ? closeLibraryPage : searchActive && submittedQuery ? leaveSearch : () => setActiveNav(HOME_NAV)}
                     >
                       <ArrowLeft size={18} />
                     </button>
@@ -1199,7 +1213,14 @@ export function App() {
             <div className="stage-scroll" ref={searchScroll} hidden={!searchActive}>
               <ListActivity.Provider value={searchActive}>
                 {!hasExploreSlots ? !submittedQuery && <SimpleSearchLanding onSearch={runSearch} /> : <ExploreLanding active={exploreLandingActive} history={searchHistory} onClearHistory={clearHistory} clearingHistory={clearingHistory} onSearch={runSearch} />}
-                {submittedQuery && <SearchView key={submittedQuery} query={submittedQuery} active={searchActive} onCollectionOpen={openCollection} />}
+                  {submittedQuery && (
+                    <SearchView
+                      key={submittedQuery}
+                      query={submittedQuery}
+                      active={searchActive}
+                      onCollectionOpen={openCollection}
+                    />
+                  )}
               </ListActivity.Provider>
             </div>
             <div className="stage-scroll" ref={contentScroll} hidden={!detailActive}>

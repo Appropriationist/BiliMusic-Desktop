@@ -584,11 +584,14 @@ impl BilibiliProvider {
                         )
                         .await
                         {
-                            Ok(Err(confirmed @ ProviderError::Api { code: 62002, .. })) => {
-                                return Err(confirmed);
-                            }
-                            Ok(Err(restricted)) if restricted.is_request_restricted() => {
-                                return Err(restricted);
+                            Ok(Err(detail_error)) => {
+                                if detail_error.is_confirmed_unavailable() {
+                                    return Err(ProviderError::SourceExpired);
+                                }
+                                if detail_error.is_request_restricted() {
+                                    return Err(detail_error);
+                                }
+                                return Err(error);
                             }
                             Ok(Ok(detail)) => detail.pages,
                             _ => return Err(error),

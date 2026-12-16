@@ -14,6 +14,7 @@ import {CollectionDialog} from '../../shared/CollectionDialog'
 import {formatDuration} from '../../shared/time'
 import {playbackIntent, updatePlaybackFavorites, usePlayerStore} from '../player/playerStore'
 import {refreshImportedPlayback} from '../player/importedPlayback'
+import {refreshPlaylistPlayback} from '../player/playlistPlayback'
 import '../../styles/components/import-matching.css'
 
 export function formatMatchPlayCount(value: number) {
@@ -141,6 +142,7 @@ export function ReplacementSearch(props: ReplacementProps | PlaylistReplacementP
         const saved = await replacePlaylistVideo(props.playlistId, props.currentTrack.id, choice.track, keepExisting)
         if (current()) {
           if (saved) {
+            refreshPlaylistPlayback(props.currentTrack, choice.track, intent, keepExisting)
             if (props.playlistId === FAVORITES_PLAYLIST_ID && choice.track.id !== props.currentTrack.id) {
               updatePlaybackFavorites(
                 new Map([

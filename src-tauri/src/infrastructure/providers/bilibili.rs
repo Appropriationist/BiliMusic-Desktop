@@ -111,6 +111,8 @@ pub enum ProviderError {
     NoAudio,
     #[error("没有找到兼容的视频流")]
     NoVideo,
+    #[error("B 站视频已失效")]
+    SourceExpired,
     #[error("{0}")]
     AccessRestricted(VideoAccess),
     #[error("B 站仅提供试看，请在 B 站视频页查看完整内容的观看条件")]
@@ -161,6 +163,16 @@ impl ProviderError {
 
     pub(crate) fn is_request_restricted(&self) -> bool {
         matches!(self, Self::RateLimited(_) | Self::VerificationRequired(_))
+    }
+
+    pub(crate) fn is_confirmed_unavailable(&self) -> bool {
+        matches!(
+            self,
+            Self::Api {
+                code: 62002 | -404,
+                ..
+            }
+        )
     }
 }
 
@@ -1683,7 +1695,12 @@ impl BilibiliProvider {
                 )
                 .await
                 {
-                    Ok(Err(expired @ ProviderError::Api { code: 62002, .. })) => Err(expired),
+                    Ok(Err(detail_error)) if detail_error.is_confirmed_unavailable() => {
+                        Err(ProviderError::SourceExpired)
+                    }
+                    Ok(Err(restricted)) if restricted.is_request_restricted() => {
+                        Err(restricted)
+                    }
                     _ => Err(error),
                 };
             }
@@ -2436,6 +2453,29 @@ mod tests {
         assert_eq!(clean_html("A &#x2019; B &#20013;&#25991;"), "A ’ B 中文");
         assert_eq!(clean_html("5 &lt; 6 &gt; 4"), "5 < 6 > 4");
         assert_eq!(clean_html("100&amp; &unknown; 中文"), "100& &unknown; 中文");
+    }
+
+    #[test]
+    fn only_authoritative_missing_content_codes_confirm_a_video_is_gone() {
+        use super::ProviderError;
+        for code in [62002, -404] {
+            assert!(
+                ProviderError::Api {
+                    code,
+                    message: String::new()
+                }
+                .is_confirmed_unavailable()
+            );
+        }
+        for code in [-101, -352, -412, 0] {
+            assert!(
+                !ProviderError::Api {
+                    code,
+                    message: String::new()
+                }
+                .is_confirmed_unavailable()
+            );
+        }
     }
     #[test]
     fn subscribed_seasons_filter_mixed_pages_without_stopping_pagination() {

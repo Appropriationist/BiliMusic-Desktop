@@ -1,0 +1,6 @@
+{
+  "kind": "fixed",
+  "platforms": ["windows", "windows-arm64", "mac", "mac-intel", "linux-x64-deb", "linux-x64-appimage", "linux-arm64-deb", "linux-arm64-appimage", "android", "android-large", "android-large-armv7", "ios", "ohos"],
+  "summary": "B 站视频失效（404）时自动跳过并切到下一首；普通歌单和喜欢列表更换视频后当前播放器立即使用新视频。",
+  "detail": "播放地址接口和视频详情接口都确认 -404/62002 后归类为 source_expired，播放队列跳过同一视频；只在详情接口确认后判定，避免把临时播放地址失败误判为视频失效。更换视频保存成功后同步更新播放器队列与当前曲目，播放中从新视频零秒开始，暂停保持暂停，出错状态可重新播放新视频。"
+}

@@ -1,7 +1,7 @@
 {
   "name": "bilimusic-desktop",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Vidless — 有声音，没画面。以 B 站视频为音源的桌面音乐播放器",
   "license": "MIT",
   "repository": {

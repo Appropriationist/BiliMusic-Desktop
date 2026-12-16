@@ -190,6 +190,7 @@
 .song-versions-page { display: grid; gap: 6px; padding-top: 8px; }
 .song-versions-back { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 5px 9px 5px 6px; color: var(--muted); background: transparent; border: 0; border-radius: 7px; font-size: var(--text-11-5); cursor: pointer; }
 .song-versions-back:hover { color: var(--ink); background: var(--line); }
+.song-versions-page-mobile .song-versions-back { display: none; }
 .song-versions-head { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 4px 6px 12px; border-bottom: 1px solid var(--line); }
 .song-versions-art { width: 64px; height: 64px; border-radius: 10px; }
 .song-versions-copy { display: grid; gap: 5px; min-width: 0; }

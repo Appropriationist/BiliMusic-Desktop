@@ -55,6 +55,9 @@ impl CommandError {
             ProviderError::Api { code: 62002, .. } => {
                 Self::new("source_expired", "B 站视频已失效", false)
             }
+            ProviderError::SourceExpired => {
+                Self::new("source_expired", "B 站视频已失效", false)
+            }
             ProviderError::Api { code: -101, .. } | ProviderError::NotAuthenticated => {
                 Self::new("bili_auth_required", "请先登录 B 站账号", false)
             }
@@ -245,6 +248,10 @@ mod tests {
         };
         assert_eq!(
             CommandError::audio_source(api(62002)).code,
+            "source_expired"
+        );
+        assert_eq!(
+            CommandError::audio_source(ProviderError::SourceExpired).code,
             "source_expired"
         );
         for code in [-404, -412, 6002105] {
