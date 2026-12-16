@@ -19,15 +19,15 @@
     {
       "id": "android-large",
       "status": "available",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "build": 1,
-      "file": "BiliMusic_0.1.0_Android_LargeScreen_universal-selfsigned.apk",
+      "file": "BiliMusic_0.1.1_Android_LargeScreen_universal-selfsigned.apk",
       "size": 38338945,
-      "sha256": "41499de0360afd50f4ad7a443b6adc4904e52fa8b97b6fe8732ceb367e9275e3",
+      "sha256": "0627e2eba4453266b6b83a64e878f420e62e6e09d84d5d5b70ba622645b9c072",
       "channels": [
         {
           "id": "github",
-          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.0/BiliMusic_0.1.0_Android_LargeScreen_universal-selfsigned.apk"
+          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/BiliMusic_0.1.1_Android_LargeScreen_universal-selfsigned.apk"
         }
       ]
     },
@@ -52,7 +52,8 @@
       "version": "0.1.1",
       "builds": {
         "windows": 1,
-        "android": 1
+        "android": 1,
+        "android-large": 1
       },
       "changes": [
         {
