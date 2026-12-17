@@ -300,3 +300,43 @@
 .downloads-selection-bar .downloads-selection-exit:hover {
   color: var(--ink);
 }
+
+/* Empty downloads: the shared list padding (18vh top) was sized for a full
+   page. Inside the downloads page that scroll pane is only the remaining
+   height under the header/tabs/bulk bar; at 360x640 its viewport is ~144px
+   tall, so the icon and title were pushed below the fold and invisible in the
+   default view. Lay the empty state out in the available pane and center it,
+   keeping the theme's icon tile and wording. */
+.downloads-page > .downloads-view {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 3px 0;
+}
+.downloads-page > .downloads-view > .download-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 16px 20px;
+  text-align: center;
+}
+.downloads-page > .downloads-view > .download-empty .download-empty-art {
+  flex: none;
+}
+.downloads-page > .downloads-view > .download-empty > h3 {
+  margin: 12px 0 4px;
+}
+.downloads-page > .downloads-view > .download-empty > p {
+  margin: 0;
+  max-width: 28em;
+}
+@media (max-height: 760px) {
+  .downloads-page > .downloads-view { min-height: 116px; }
+  .downloads-page > .downloads-view > .download-empty { padding: 6px 20px; }
+  .downloads-page > .downloads-view > .download-empty .download-empty-art { width: 44px; height: 44px; border-radius: 14px; }
+  .downloads-page > .downloads-view > .download-empty .download-empty-art > svg { width: 24px; height: 24px; }
+  .downloads-page > .downloads-view > .download-empty > h3 { margin: 6px 0 2px; font-size: var(--text-14); }
+  .downloads-page > .downloads-view > .download-empty > p { font-size: var(--text-11); line-height: 1.5; }
+}

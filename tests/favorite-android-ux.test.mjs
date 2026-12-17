@@ -19,6 +19,13 @@ test('every generated SVG icon opts out of native image dragging, and the empty 
   assert.match(css, /svg,\[data-download-empty-icon\] \{ -webkit-user-drag: none; user-drag: none; pointer-events: none; \}/)
   assert.match(source('src/styles/global.css'), /\.download-empty-art\{[^}]*-webkit-user-select:none;user-select:none;cursor:default/)
   assert.match(source('src/styles/global.css'), /\.download-empty-art>svg\{[^}]*pointer-events:none;-webkit-user-drag:none/)
+  // Inside DownloadsPage the remaining scroll pane can be only ~144px tall on
+  // a 360x640 phone; a full-page 18vh top padding pushed the icon and heading
+  // under the fold. Center the shared empty-state within that pane instead.
+  const pageCss = source('src/features/downloads/downloads-page.css')
+  assert.match(pageCss, /\.downloads-page > \.downloads-view \{[^}]*display: flex;[^}]*flex-direction: column;[^}]*padding: 8px 3px 0;/)
+  assert.match(pageCss, /\.downloads-page > \.downloads-view > \.download-empty \{[^}]*flex: 1 1 auto;[^}]*justify-content: center;[^}]*min-height: 0;[^}]*padding: 16px 20px;/)
+  assert.match(pageCss, /@media \(max-height: 760px\)[\s\S]*\.download-empty \.download-empty-art \{ width: 44px; height: 44px;/)
 })
 
 test('a like always opens the shared destination dialog; an unlike stays one click', async () => {
