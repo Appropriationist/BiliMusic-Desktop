@@ -109,9 +109,14 @@ test('Atom Material package is deterministic, L0, and covers all documented icon
 })
 
 test('icons preserve Lucide fallback, render mixed shapes and honor filled states and SVG props', () => {
-  assert.equal(render(Play, {size: 15}), render(require('lucide-react').Play, {size: 15}))
+  // AppIcon adds draggable="false" to every icon. Android WebView otherwise
+  // lifts large inline SVGs (empty states, illustrations) into a drag ghost.
+  // Fallback Lucide (Play) gets the attribute in its normalized svg props; the themed vector (X) gets it on its generated root.
+  const undraggable = markup => markup.replace(' aria-hidden="true">', ' aria-hidden="true" draggable="false">')
+  const undraggableWithTheme = undraggable
+  assert.equal(render(Play, {size: 15}), undraggable(render(require('lucide-react').Play, {size: 15})))
   const theme = corpus.valid[2]
-  assert.equal(render(X, {theme}), render(require('lucide-react').X))
+  assert.equal(render(X, {theme}), undraggableWithTheme(render(require('lucide-react').X)))
   const normal = render(Heart, {theme, size: 18, className: 'spin', fill: 'none', 'aria-label': 'Like', style: {color: 'red'}})
   for (const attr of ['width="18"', 'viewBox="0,0,24,24"', 'fill="currentColor"', 'stroke="none"', 'lucide-heart spin', 'aria-label="Like"', 'style="color:red"', 'fill-rule="evenodd"', 'opacity="0.45"']) assert.ok(normal.includes(attr), attr)
   for (const props of [{fill: 'currentColor'}, {active: true}, {'aria-pressed': true}, {className: 'liked'}]) {

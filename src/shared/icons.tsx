@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- The shared module exports the icon slot list and the components created from it. */
-import {forwardRef, useSyncExternalStore, type ComponentType, type Ref} from 'react'
+import {forwardRef, useSyncExternalStore, type ComponentType, type Ref, type SVGProps} from 'react'
 import {
   Activity as LucideActivity,
   Album as LucideAlbum,
@@ -164,10 +164,16 @@ type AppIconProps = LucideProps & {
   ref?: Ref<SVGSVGElement>
 }
 
+// Inline SVG is treated as a native image in Android WebView unless the root
+// carries draggable="false": long-press then lifts empty-state artwork into a
+// drag ghost. Every icon in the app goes through this one component, so the
+// browser behaviour is fixed here once instead of per screen.
+const noDrag = {draggable: false} as unknown as SVGProps<SVGSVGElement>
+
 export function AppIcon({name, fallback: Fallback, active, theme, ref, ...props}: AppIconProps) {
   const current = useExtensionIconTheme(state => (theme === undefined ? state.document : theme))
   const shape = current?.icons[name]
-  if (!shape) return <Fallback ref={ref} {...props} />
+  if (!shape) return <Fallback ref={ref} {...noDrag} {...props} />
 
   return <VectorIcon {...props} ref={ref} name={name} active={active} shape={shape} defaults={current?.defaults} originalName={Fallback.displayName} />
 }
@@ -254,6 +260,7 @@ function VectorIcon({
   return (
     <svg
       ref={ref}
+      {...noDrag}
       width={size}
       height={size}
       aria-hidden={a11y ? undefined : true}
@@ -297,6 +304,7 @@ const LucideListShuffle = forwardRef<SVGSVGElement, LucideProps>(({className, ..
     strokeLinejoin="round"
     className={['lucide', 'lucide-list-shuffle', className].filter(Boolean).join(' ')}
     aria-hidden="true"
+    {...noDrag}
     {...props}
   >
     <path d="M3 6.5h6" />

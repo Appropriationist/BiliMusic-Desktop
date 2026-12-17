@@ -29,6 +29,7 @@ import {LoadMore} from '../../shared/LoadMore'
 import {Artwork} from '../../shared/Artwork'
 import {VideoPartsList} from '../library/VideoPartsList'
 import {chooseTrackPlaylist, chooseVideoPlaylist} from '../library/trackActionStore'
+import {beginFavorite, confirmLiked, useFavoriteIntent} from '../library/favoriteIntent'
 import {SongList} from './SongList'
 import {pickVersionPart} from './versionPart'
 import type {CatalogSong, SongVersion} from '../../domain/bilibili'
@@ -63,7 +64,11 @@ function VideoResultsView({query, active = true, onCollectionOpen}: VideoResults
   const partsTrigger = useRef<HTMLButtonElement>(null)
   const [context, setContext] = useState<{bvid: string; left: number; top: number; nonce: number}>()
   const [expanded, setExpanded] = useState<Record<string, ExpandedState>>({})
-  const [favoriteState, setFavoriteState] = useState<Record<string, boolean>>({})
+  // Filled by this list after a confirmed un-like; likes land in the shared
+  // favorite session so every heart agrees after the destination dialog closes.
+  const [unlikedHere, setUnlikedHere] = useState<Record<string, boolean>>({})
+  const favoriteSession = useFavoriteIntent(state => state.liked)
+  const favoritePending = useFavoriteIntent(state => state.pendingKeys)
   const [actionNotice, setActionNotice] = useState<{kind: 'info' | 'error'; text: string} | null>(null)
   useEffect(() => {
     if (actionNotice?.kind !== 'info') return
@@ -161,27 +166,50 @@ function VideoResultsView({query, active = true, onCollectionOpen}: VideoResults
       /* Layout switching also works without persistent storage. */
     }
   }
-  const add = async (track: Track, favorite = false) => {
-    const previous = favoriteState[track.id] ?? track.liked
-    if (favorite) setFavoriteState(value => ({...value, [track.id]: !previous}))
+  const add = async (track: Track) => {
     try {
       const stored = await saveLibraryTrack(track)
-      if (favorite) {
-        const liked = await toggleStoredFavorite(stored.id)
-        setFavoriteState(value => ({...value, [track.id]: liked}))
-        usePlayerStore.getState().updateTrack({...stored, liked})
-      } else playNext([stored])
+      playNext([stored])
       await client.invalidateQueries({queryKey: accountQueryKey('library')})
-      if (favorite) {
-        await client.invalidateQueries({queryKey: accountQueryKey('playlists')})
-        await client.invalidateQueries({queryKey: accountQueryKey('home-recent')})
-      }
-      setActionNotice({kind: 'info', text: favorite ? '已更新喜欢状态' : '已设为下一首播放'})
+      setActionNotice({kind: 'info', text: '已设为下一首播放'})
     } catch (error) {
-      if (favorite) {
-        setFavoriteState(value => ({...value, [track.id]: previous}))
+      setActionNotice({kind: 'error', text: commandErrorMessage(error)})
+    }
+  }
+  /**
+   * Heart on a search/video part. Unliked rows open the shared destination
+   * dialog; a lit heart un-likes directly through the same account-scoped API
+   * as before. Nothing is written until the person confirms in the dialog.
+   */
+  const togglePartFavorite = async (track: Track) => {
+    const likedNow = favoriteSession[track.id] ?? (unlikedHere[track.id] ? false : track.liked)
+    const key = `search-part:${track.id}`
+    if (favoritePending[key]) return
+    if (!likedNow) {
+      beginFavorite({...track, liked: false}, key)
+      return
+    }
+    setUnlikedHere(value => ({...value, [track.id]: true}))
+    try {
+      const stored = await saveLibraryTrack(track)
+      const liked = await toggleStoredFavorite(stored.id)
+      if (liked) {
+        setUnlikedHere(value => {
+          const copy = {...value}
+          delete copy[track.id]
+          return copy
+        })
       }
-      setActionNotice({kind: 'error', text: favorite ? `收藏失败，已恢复原状态：${commandErrorMessage(error)}` : commandErrorMessage(error)})
+      confirmLiked(stored.id, liked)
+      usePlayerStore.getState().updateTrack({...stored, liked})
+      await Promise.all(['library', 'playlists', 'home-recent'].map(key => client.invalidateQueries({queryKey: accountQueryKey(key)})))
+    } catch (error) {
+      setUnlikedHere(value => {
+        const copy = {...value}
+        delete copy[track.id]
+        return copy
+      })
+      setActionNotice({kind: 'error', text: `取消喜欢失败，已恢复原状态：${commandErrorMessage(error)}`})
     }
   }
 
@@ -364,13 +392,13 @@ function VideoResultsView({query, active = true, onCollectionOpen}: VideoResults
         queueSource={{kind: 'video', title: detail.title}}
         tracks={detail.parts.map(part => toTrack(detail, part))}
         renderActions={track => {
-          const liked = favoriteState[track.id] ?? track.liked
+          const liked = favoriteSession[track.id] ?? (unlikedHere[track.id] ? false : track.liked)
           return (
             <>
               <button className="icon-action" aria-label="下一首播放" title="下一首播放" onClick={() => void add(track)}>
                 <ListPlus size={16} />
               </button>
-              <button className={`icon-action${liked ? ' liked' : ''}`} aria-label="切换喜欢" title="切换喜欢" onClick={() => void add(track, true)}>
+              <button className={`icon-action${liked ? ' liked' : ''}`} aria-label={liked ? '取消喜欢' : '喜欢'} title={liked ? '取消喜欢' : '喜欢'} aria-busy={Boolean(favoritePending[`search-part:${track.id}`])} aria-pressed={Boolean(liked)} onClick={() => void togglePartFavorite(track)}>
                 <Heart size={16} fill={liked ? 'currentColor' : 'none'} />
               </button>
             </>

@@ -217,6 +217,14 @@ input[type="range"]:focus-visible { outline: 2px solid var(--cyan); outline-offs
 :root:not([data-platform="ios"],[data-platform="android"],[data-platform="ohos"]) body { -webkit-user-select: none; user-select: none; }
 input,textarea,[contenteditable=""],[contenteditable="true" i],[contenteditable="plaintext-only" i] { -webkit-user-select: text; user-select: text; }
 img { -webkit-user-drag: none; }
+/*
+  Android WebView treats a large inline SVG as a native draggable image: a
+  long-press on an empty-state illustration lifts it into a drag ghost. Icons
+  and illustrations here are UI glyphs, never drag sources. Interactive drag
+  handles keep working because they use pointer events on their own buttons.
+*/
+svg,[data-download-empty-icon] { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
+button svg,summary svg,a[href] svg,label svg,[role="button"] svg,[tabindex] svg { pointer-events: none; }
 .row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .track-row { grid-template-columns:34px minmax(190px,1.5fr) minmax(100px,.7fr) minmax(110px,.8fr) 46px 64px; }
 .library-track { grid-template-columns:54px minmax(100px,1fr) 48px repeat(6,30px); }

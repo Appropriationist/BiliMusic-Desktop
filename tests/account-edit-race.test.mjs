@@ -46,6 +46,10 @@ const scope = {
   isPendingImportTrack: value => value.id.startsWith('entry:'),
   FAVORITES_PLAYLIST_ID: 'system:favorites',
   useTrackActions: Object.assign(() => ({menu: {track, playlistId, x: 0, y: 0}, adding: null}), {setState() {}}),
+  // The shared favorite destination dialog is mounted by TrackActionsHost;
+  // this account-race test only exercises the track menu, so it sees no pending favorite.
+  useFavoriteIntent: Object.assign(() => null, {setState() {}}),
+  FavoriteDestinationDialog: 'favorite-destination-dialog',
   saveLibraryTrack() {
     return new Promise(resolve => {
       resolveSave = resolve

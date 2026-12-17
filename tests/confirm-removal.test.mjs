@@ -69,6 +69,12 @@ const {TrackActionsHost} = await loadComponent('src/features/library/TrackAction
   '../player/playerStore': {},
   './MetadataDialog': {},
   './PlaylistPicker': {},
+  './FavoriteDestinationDialog': {FavoriteDestinationDialog: 'favorite-destination-dialog'},
+  './favoriteIntent': {
+    useFavoriteIntent: Object.assign(selector => selector({liked: [], pending: null, pendingKeys: {}}), {getState: () => ({pendingKeys: {}})}),
+    clearFavoritePending() {},
+    confirmLiked() {}
+  },
   './editableTrack': {},
   './TrackMenuButton': {},
   './trackActionStore': {

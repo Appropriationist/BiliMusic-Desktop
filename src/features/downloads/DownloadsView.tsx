@@ -261,9 +261,12 @@ export function DownloadsView({active = true, filter = 'all', removal, onNotice,
         </div>
       ) : (
         <div className="download-empty">
-          <Download />
+          {/* Decorative only: the phone WebView lifts a bare large SVG as a draggable image otherwise. */}
+          <span className="download-empty-art" aria-hidden="true">
+            <Download />
+          </span>
           <h3>还没有下载</h3>
-          <p>在音乐库中点击歌曲右侧的下载按钮。</p>
+          <p>在音乐库或搜索结果中点击歌曲旁的下载按钮，文件会保存到这里。</p>
         </div>
       )}
       {diagnostics && <DiagnosticsViewer initialArea="download" onClose={() => setDiagnostics(false)} />}

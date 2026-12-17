@@ -35,6 +35,7 @@ import {LargeDialog} from './LargeDialog'
 import {LargeSettings} from './Settings'
 import {HistoryDeleteDialog} from '../features/library/HistoryDeleteDialog'
 import {LargeTrackActions, type LinkedTrackActions} from './TrackActions'
+import {FavoriteDestinationDialog} from '../features/library/FavoriteDestinationDialog'
 import {LargeOffline} from './Offline'
 import {currentDisplayVersion} from '../shared/version'
 import {PluginSettings} from '../features/settings/PluginSettings'
@@ -49,8 +50,11 @@ export function LargeScreenApp() {
   useVisibilityRules()
   const updateAvailable = useUpdateStore(s => s.result?.status === 'available')
   const feedbackUnread = useFeedbackUpdates(state => state.unreadIds.size > 0)
+  // Vidless is a music player: entering search always starts on songs. Video
+  // and creator results remain one tab away, and a pasted BV/video link still
+  // switches to video in LargeSearch itself.
   const [filters, setFilters] = useState<Record<string, string>>({}),
-    [searchKind, setSearchKind] = useState<LargeSearchKind>('video')
+    [searchKind, setSearchKind] = useState<LargeSearchKind>('song')
   const [route, setRoute] = useState<Route>({kind: 'home'}),
     [tab, setTab] = useState<LibraryTab>('playlists'),
     [query, setQuery] = useState('')
@@ -73,6 +77,7 @@ export function LargeScreenApp() {
   const [queueOpen, setQueueOpen] = useState(false),
     [menu, setMenu] = useState<{track: Track; playlistId?: string; queue?: boolean; recent?: boolean; visibilityScope?: string; replaceVideo?: () => void; linked?: LinkedTrackActions}>(),
     [sleep, setSleep] = useState(false)
+  const [favoriteTarget, setFavoriteTarget] = useState<Track>()
   const [historyDelete, setHistoryDelete] = useState<Track[]>()
   const current = usePlayerStore(s => s.current),
     queue = usePlayerStore(s => s.queue)
@@ -83,6 +88,12 @@ export function LargeScreenApp() {
     [actionError, setActionError] = useState('')
   const client = useQueryClient(),
     toggling = useRef(false)
+  /** After a successful like, keep every player surface (dock/player/queue) in step. */
+  const syncTrackPreference = (trackId: string, liked: boolean) => {
+    for (const row of [usePlayerStore.getState().current, ...usePlayerStore.getState().queue]) {
+      if (row?.id === trackId) usePlayerStore.getState().updateTrack({...row, liked})
+    }
+  }
   const navigate = useCallback(
     (next: Route) => {
       dismissEmbeddedView(false)
@@ -102,7 +113,7 @@ export function LargeScreenApp() {
     }
     if (route.kind === 'search' && query) {
       setQuery('')
-      setSearchKind('video')
+      setSearchKind('song')
       return true
     }
     const previous = history.current.pop()
@@ -153,7 +164,7 @@ export function LargeScreenApp() {
       history.current = []
       setFilters({})
       setQuery('')
-      setSearchKind('video')
+      setSearchKind('song')
       setMenu(undefined)
       setHistoryDelete(undefined)
       setQueueOpen(false)
@@ -234,14 +245,34 @@ export function LargeScreenApp() {
       if (epoch !== accountEpoch()) {
         return
       }
-      usePlayerStore.getState().updateTrack({...track, liked})
+      syncTrackPreference(track.id, liked)
       await Promise.all([client.invalidateQueries({queryKey: accountQueryKey('library')}), client.invalidateQueries({queryKey: accountQueryKey('playlists')})])
     } finally {
       toggling.current = false
     }
   }
+  /**
+   * Car edition's heart:
+   * - a lit heart un-likes immediately (same action the menu used before);
+   * - an unlit heart asks where the song should go. The shared
+   *   FavoriteDestinationDialog owns the write and returns the final state.
+   */
   const favoriteCurrent = () => {
-    if (current) void favorite(current).catch(e => setActionError(commandErrorMessage(e)))
+    if (current) askFavorite(current)
+  }
+  const askFavorite = (track: Track) => {
+    const latest = usePlayerStore.getState().queue.find(item => item.id === track.id)
+    const row = latest ? {...track, ...latest} : track
+    if (row.liked) {
+      void favorite(row).catch(e => setActionError(commandErrorMessage(e)))
+      return
+    }
+    setFavoriteTarget(row)
+  }
+  const finishFavorite = (liked: boolean) => {
+    if (liked && favoriteTarget) syncTrackPreference(favoriteTarget.id, true)
+    setFavoriteTarget(undefined)
+    void Promise.all(['library', 'playlists', 'home-recent'].map(key => client.invalidateQueries({queryKey: accountQueryKey(key)})))
   }
   const showMenu = (track: Track, visibilityScope?: string, replaceVideo?: () => void) => setMenu({track, visibilityScope, replaceVideo})
   const activePlaylist = route.kind === 'playlist' ? route.playlist : route.kind === 'player' ? route.previewFrom : undefined
@@ -308,7 +339,7 @@ export function LargeScreenApp() {
                 key={activePlaylist.id}
                 playlist={activePlaylist}
                 previewing={route.kind === 'player'}
-                onFavorite={track => void favorite(track).catch(e => setActionError(commandErrorMessage(e)))}
+                onFavorite={askFavorite}
                 onMore={(track, replaceVideo, linked) => setMenu({track, replaceVideo, linked, playlistId: activePlaylist.biliFolderId ? undefined : activePlaylist.id})}
                 navigate={navigate}
               />
@@ -386,7 +417,10 @@ export function LargeScreenApp() {
                 : undefined
             }
             onClose={() => setMenu(undefined)}
-            onFavorite={favorite}
+            onFavorite={async track => {
+              if (track.liked) await favorite(track)
+              else askFavorite(track)
+            }}
           />
         )}
         {historyDelete && (
@@ -405,6 +439,14 @@ export function LargeScreenApp() {
           />
         )}
         <LargeDownloadDialogHost />
+        {favoriteTarget && (
+          <FavoriteDestinationDialog
+            key={favoriteTarget.id}
+            track={favoriteTarget}
+            onDone={finishFavorite}
+            onCancel={() => setFavoriteTarget(undefined)}
+          />
+        )}
         <ExtensionTools />
         <PluginPermissionDialog />
         <LargeKeyboardBar />

@@ -11,6 +11,7 @@ import {useDownloadedTrackIds} from '../downloads/useDownloadedTrackIds'
 import {accountEpoch} from '../../services/accountScope'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Heart, Library, ListPlus, Play, Search} from '../../shared/icons'
+import {beginFavorite, confirmLiked, useFavoriteIntent} from './favoriteIntent'
 import {useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react'
 import type {Track} from '../../domain/track'
 import {commandErrorMessage, FAVORITES_PLAYLIST_ID, listLibraryTracks, listPlaylistTracks, listRecentTracks, removeSavedTracks, removeTracksFromPlaylist, reorderPlaylist, toggleStoredFavorite} from '../../services/desktopApi'
@@ -232,11 +233,19 @@ export function LibraryView({
   }, [trackRows, client, active])
   const refresh = () => Promise.all([client.invalidateQueries({queryKey: accountQueryKey('library')}), client.invalidateQueries({queryKey: accountQueryKey('playlists')}), client.invalidateQueries({queryKey: accountQueryKey('home-recent')})])
   const [savedDelete, setSavedDelete] = useState<Track[]>()
+  // Subscribe once for the whole list: after the shared dialog or another row
+  // confirms a like, every heart in this view sees the same answer, not a
+  // stale `track.liked` from the last query result.
+  const favoriteSession = useFavoriteIntent(state => state.liked)
+  const favoriteStateFor = (track: Track) => favoriteSession[track.id] ?? favoriteOverrides[track.id] ?? track.liked
   const removeSaved = async (selected: Track[], current: () => boolean) => {
     const epoch = accountEpoch()
     await removeSavedTracks(selected.map(track => track.id))
     if (!current() || epoch !== accountEpoch()) return
-    selected.forEach(track => updatePlayerTrack({...track, liked: false}))
+    selected.forEach(track => {
+      updatePlayerTrack({...track, liked: false})
+      confirmLiked(track.id, false)
+    })
     selection.exit()
     setDeleteNotice(`已从音乐库移除 ${selected.length} 首`)
     await refresh()
@@ -329,13 +338,20 @@ export function LibraryView({
   }
   const toggleFavorite = async (track: Track) => {
     if (favoritePending.has(track.id)) return
-    const previous = favoriteOverrides[track.id] ?? track.liked
-    setFavoriteOverrides(value => ({...value, [track.id]: !previous}))
+    const previous = favoriteStateFor(track)
+    if (!previous) {
+      // Never silently write on a like: the shared dialog asks whether to
+      // add to 我喜欢 only, a chosen playlist, or a brand-new playlist.
+      beginFavorite({...track, liked: false}, `library:${track.id}`)
+      return
+    }
+    setFavoriteOverrides(value => ({...value, [track.id]: false}))
     setFavoritePending(value => new Set(value).add(track.id))
     setFavoriteError('')
     try {
       const liked = await toggleStoredFavorite(track.id)
       setFavoriteOverrides(value => ({...value, [track.id]: liked}))
+      confirmLiked(track.id, liked)
       updatePlayerTrack({...track, liked})
       await refresh()
       setFavoriteOverrides(value => {
@@ -345,6 +361,7 @@ export function LibraryView({
       })
     } catch (cause) {
       setFavoriteOverrides(value => ({...value, [track.id]: previous}))
+      confirmLiked(track.id, previous)
       setFavoriteError(`收藏失败，已恢复原状态：${commandErrorMessage(cause)}`)
     } finally {
       setFavoritePending(value => {
@@ -379,14 +396,14 @@ export function LibraryView({
             onRemove={
               playlist
                 ? async selected => {
-                    const epoch = accountEpoch()
-                    await removeTracksFromPlaylist(
-                      playlist.id,
-                      selected.map(track => track.id)
-                    )
-                    if (epoch !== accountEpoch()) return
-                    if (isFavorites) selected.forEach(track => updatePlayerTrack({...track, liked: false}))
-                    await refresh()
+                const epoch = accountEpoch()
+                await removeTracksFromPlaylist(
+                  playlist.id,
+                  selected.map(track => track.id)
+                )
+                if (epoch !== accountEpoch()) return
+                if (isFavorites) selected.forEach(track => { updatePlayerTrack({...track, liked: false}); confirmLiked(track.id, false) })
+                await refresh()
                   }
                 : async selected => {
                     const epoch = accountEpoch()
@@ -528,7 +545,7 @@ export function LibraryView({
               />
             )}
             {rendered.rows.map((source, index) => {
-              const track = favoriteOverrides[source.id] === undefined ? source : {...source, liked: favoriteOverrides[source.id]}
+              const track: Track = {...source, liked: favoriteStateFor(source)}
               const pending = isPendingImportTrack(track)
               const entry = imported.byTrack.get(track.id) ?? (pending ? track.importedEntry : undefined)
               const unavailable = offlineUnavailable(track, offline) && !pending
@@ -642,8 +659,8 @@ export function LibraryView({
                           <Search size={17} />
                         </button>
                       )}
-                      <button className={track.liked ? 'icon-action liked' : 'icon-action'} aria-busy={favoritePending.has(track.id)} onClick={() => void toggleFavorite(track)} aria-label={track.liked ? '取消喜欢' : '添加喜欢'}>
-                        <Heart size={17} fill={track.liked ? 'currentColor' : 'none'} />
+                      <button className={favoriteStateFor(track) ? 'icon-action liked' : 'icon-action'} aria-busy={favoritePending.has(track.id) || Boolean(useFavoriteIntent.getState().pendingKeys[`library:${track.id}`])} aria-pressed={Boolean(favoriteStateFor(track))} onClick={() => void toggleFavorite(track)} aria-label={favoriteStateFor(track) ? '取消喜欢' : '喜欢'}>
+                        <Heart size={17} fill={favoriteStateFor(track) ? 'currentColor' : 'none'} />
                       </button>
                       {organizer.handle(track.id, 'icon-action') ?? <TrackMenuButton track={track} playlistId={playlist?.id} tracks={visibleTracks} actions={rowActions} />}
                     </div>

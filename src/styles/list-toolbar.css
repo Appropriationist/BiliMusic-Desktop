@@ -106,3 +106,60 @@
 @media(max-width:380px) {
   .library-list-toolbar-compact.with-locate-current { flex-wrap:wrap; }
 }
+
+/*
+  Phone library sidebar (opened from the drawer) is a 267px column, while the
+  rail was sized for the desktop sidebar: every control was 36px square with a
+  zero-min-width flex child, so the text labels "整理歌单" and "整理收藏" spilled
+  over the plus buttons beside them. Keep the rail as a real flex row with
+  intrinsic text width, hide the label only where there is genuinely no room
+  (single-icon desktop rail), and give the phone labels their own nowrap slot.
+  The 44px height matches the app's touch target on mobile.
+*/
+.listening-library .library-action-rail,
+.library-panel .library-action-rail { min-width:max-content; }
+.listening-library .library-action-rail > button,
+.library-panel .library-action-rail > button { flex:0 0 auto; }
+.listening-library .organizer-controls > button,
+.library-panel .organizer-controls > button {
+  display:inline-flex;align-items:center;justify-content:center;
+  width:auto;min-width:var(--rail-icon);max-width:none;padding:0 9px;
+  white-space:nowrap;font-size:var(--text-12);line-height:1;
+}
+.listening-library .organizer-controls > button > svg,
+.library-panel .organizer-controls > button > svg { margin-right:5px; }
+/* The icon rail in the desktop sidebar is icon-only; text labels stay on touch layouts. */
+:root[data-layout="desktop"] .library-panel .library-action-rail .organizer-label { display:none; }
+:root[data-layout="mobile"] .library-panel .library-action-rail .organizer-label,
+:root[data-layout="mobile"] .listening-library .library-action-rail .organizer-label { display:inline; }
+/* Phones: the sidebar and the library tab rail both need a compact but readable row. */
+:root[data-layout="mobile"] .library-panel .library-action-rail,
+:root[data-layout="mobile"] .listening-library .library-action-rail {
+  --rail-icon:40px;--rail-import:72px;--rail-gap:2px;
+  height:44px;align-items:center;overflow:visible;
+}
+:root[data-layout="mobile"] .library-panel .library-action-rail > .organizer-controls,
+:root[data-layout="mobile"] .listening-library .library-action-rail > .organizer-controls { display:contents; }
+:root[data-layout="mobile"] .library-panel .library-action-rail > .organizer-controls > button,
+:root[data-layout="mobile"] .listening-library .library-action-rail > .organizer-controls > button {
+  height:40px;min-height:40px;min-width:max(40px, var(--rail-icon));padding:0 8px;font-size:var(--text-12);white-space:nowrap;
+}
+:root[data-layout="mobile"] .library-panel .library-action-rail > .organizer-controls > button > span,
+:root[data-layout="mobile"] .listening-library .library-action-rail > .organizer-controls > button > span { display:inline;white-space:nowrap;line-height:1.2; }
+:root[data-layout="mobile"] .library-panel .library-action-rail > button,
+:root[data-layout="mobile"] .listening-library .library-action-rail > button { flex:0 0 auto;height:40px;min-height:40px; }
+:root[data-layout="mobile"] .library-panel .library-action-rail > .library-create-action,
+:root[data-layout="mobile"] .listening-library .library-action-rail > .library-create-action { width:40px;min-width:40px; }
+:root[data-layout="mobile"] .library-panel .library-action-rail > .library-import-action,
+:root[data-layout="mobile"] .listening-library .library-action-rail > .library-import-action { width:var(--rail-import);min-width:var(--rail-import);padding:0 6px;font-size:var(--text-12);white-space:nowrap; }
+:root[data-layout="mobile"] .library-panel .library-action-rail > .library-import-action > span,
+:root[data-layout="mobile"] .listening-library .library-action-rail > .library-import-action > span { white-space:nowrap;display:inline; }
+/* The sidebar headings are flex rows; stop the muted labels from wrapping inside a button. */
+:root[data-layout="mobile"] .library-panel .section-heading > .sidebar-collapse,
+:root[data-layout="mobile"] .library-panel .collections-heading > .collections-collapse { white-space:nowrap;min-width:max-content;flex:0 1 auto; }
+:root[data-layout="mobile"] .library-panel .section-heading,
+:root[data-layout="mobile"] .library-panel .collections-heading { gap:4px; }
+/* Small phone widths: keep at least one labelled control; the headings may scroll the rail. */
+@media(max-width:380px) {
+  :root[data-layout="mobile"] .library-panel .library-action-rail { --rail-import:64px; }
+}

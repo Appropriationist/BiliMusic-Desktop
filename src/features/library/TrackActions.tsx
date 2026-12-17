@@ -21,6 +21,8 @@ import {TrackLyricsDialog} from '../lyrics/TrackLyricsDialog'
 import {usePlayerStore} from '../player/playerStore'
 import {MetadataDialog} from './MetadataDialog'
 import {PlaylistPicker} from './PlaylistPicker'
+import {FavoriteDestinationDialog} from './FavoriteDestinationDialog'
+import {clearFavoritePending, confirmLiked, useFavoriteIntent} from './favoriteIntent'
 import {prepareEditableTrack} from './editableTrack'
 import {chooseTrackPlaylist, useTrackActions} from './trackActionStore'
 import {isPendingImportTrack} from '../../domain/importedPending'
@@ -29,6 +31,19 @@ export {PlaylistButton, TrackMenuButton} from './TrackMenuButton'
 export function TrackActionsHost() {
   const offline = useOfflinePlayback()
   const {menu, adding} = useTrackActions()
+  const favorite = useFavoriteIntent(state => state.pending)
+  const finishFavorite = (liked: boolean) => {
+    if (!favorite || favorite.track.liked) return
+    // Only a liking that went through FavoriteDestinationDialog reports true;
+    // that dialog already wrote the playlist and the favorites row.
+    if (liked) {
+      useFavoriteIntent.setState(state => ({liked: {...state.liked, [favorite.track.id]: true}}))
+    }
+    clearFavoritePending(favorite.pendingKey)
+  }
+  const cancelFavorite = () => {
+    if (favorite) clearFavoritePending(favorite.pendingKey)
+  }
   const visibilityRules = useVisibilityRules()
   const [editing, setEditing] = useState<Track | null>(null)
   const [description, setDescription] = useState<{bvid: string; title: string} | null>(null)
@@ -387,7 +402,10 @@ export function TrackActionsHost() {
           onClose={() => setRemoval(undefined)}
           onConfirm={async current => {
             await removeTrackFromPlaylist(removal.playlistId, removal.track.id)
-            if (removal.playlistId === FAVORITES_PLAYLIST_ID) usePlayerStore.getState().updateTrack({...removal.track, liked: false})
+            if (removal.playlistId === FAVORITES_PLAYLIST_ID) {
+              usePlayerStore.getState().updateTrack({...removal.track, liked: false})
+              confirmLiked(removal.track.id, false)
+            }
             if (current()) refresh()
           }}
         >
@@ -398,6 +416,7 @@ export function TrackActionsHost() {
       )}
       <DownloadDialogHost />
       {adding && <PlaylistPicker selection={adding} onClose={() => useTrackActions.setState({adding: null})} />}
+      {favorite && favorite.track.liked === false && <FavoriteDestinationDialog key={favorite.track.id} track={favorite.track} onDone={finishFavorite} onCancel={cancelFavorite} />}
       {editing && (
         <MetadataDialog
           track={editing}

@@ -72,6 +72,7 @@ import {ScopedSearchField} from '../features/search/ScopedSearchField'
 import {SearchField} from '../features/search/SearchField'
 import {useSearchHistory} from '../features/search/useSearchHistory'
 import {LibraryView, MusicLibraryView} from '../features/library/LibraryView'
+import {beginFavorite, confirmLiked, useFavoriteIntent} from '../features/library/favoriteIntent'
 import {LyricsView} from '../features/lyrics/LyricsView'
 import {PlayingVideoReplacement} from '../features/library/PlayingVideoReplacement'
 import {formatDuration} from '../shared/time'
@@ -342,6 +343,7 @@ export function App() {
   const [favoritePending, setFavoritePending] = useState(false)
   const favoriteDesired = useRef<boolean | undefined>(undefined)
   const favoriteRunning = useRef(false)
+
   const dockGesture = useRef<{id: number; startX: number; startY: number; startedAt: number; group: HTMLElement; axis?: ReturnType<typeof swipeAxis>} | null>(null)
   const suppressDockClick = useRef(false)
   const dockSwitch = useRef<{from: string; direction: number; expires: number} | undefined>(undefined)
@@ -488,6 +490,10 @@ export function App() {
     />
   )
   const current = usePlayerStore(state => state.current)
+  // One favourite state for every surface: after the shared dialog confirms a
+  // like, or a lit heart is unliked here, all hearts read the same value.
+  const favoriteSession = useFavoriteIntent(state => (current ? state.liked[current.id] : undefined))
+  const favoriteLiked = favoriteSession ?? current?.liked ?? false
   useEffect(() => {
     if (!inDesktopShell || current?.source.provider !== 'bilibili' || current.partCount || current.resolveParts) return
     const epoch = accountEpoch()
@@ -679,11 +685,18 @@ export function App() {
     event.preventDefault()
     if (!selectedCollection) runSearch(query)
   }
-  const toggleCurrentFavorite = async () => {
-    if (!current) return
+  const toggleCurrentFavorite = async (): Promise<boolean | undefined> => {
+    if (!current) return undefined
     const latest = usePlayerStore.getState().queue.find(track => track.id === current.id) || current
-    if (!latest) return
-    const next = !latest.liked
+    if (!latest) return undefined
+    const likedNow = favoriteSession ?? latest.liked
+    if (!likedNow) {
+      // Unliked: never write silently. The shared dialog lets the person choose
+      // 「仅喜欢」, a playlist or a new playlist (or cancel without changing the heart).
+      beginFavorite({...latest, liked: false}, 'dock-favorite')
+      return undefined
+    }
+    const next = !likedNow
     updatePlayerTrack({...latest, liked: next})
     favoriteDesired.current = next
     if (favoriteRunning.current) return
@@ -695,6 +708,7 @@ export function App() {
         const requested: boolean = favoriteDesired.current
         const liked = inDesktopShell ? await toggleStoredFavorite(latest.id) : requested
         confirmed = liked
+        confirmLiked(latest.id, liked)
         if (favoriteDesired.current === requested) favoriteDesired.current = undefined
         if (favoriteDesired.current === undefined) {
           const track = usePlayerStore.getState().queue.find(item => item.id === latest.id) || latest
@@ -706,6 +720,7 @@ export function App() {
       favoriteDesired.current = undefined
       const track = usePlayerStore.getState().queue.find(item => item.id === latest.id) || latest
       updatePlayerTrack({...track, liked: confirmed})
+      confirmLiked(latest.id, confirmed)
       setActionError(`收藏失败，已恢复原状态：${commandErrorMessage(error)}`)
     } finally {
       favoriteRunning.current = false
@@ -844,7 +859,9 @@ export function App() {
       onMiniPlayer={miniPlayerSupported ? () => void changeMiniMode(true) : undefined}
       onOpenSleepTimer={() => setSleepTimerOpen(true)}
       onClose={() => setLyricsOpen(false)}
-      onFavorite={() => void toggleCurrentFavorite()}
+      onFavorite={() =>
+        void toggleCurrentFavorite().catch(cause => setActionError(`收藏失败：${commandErrorMessage(cause)}`))
+      }
       favoritePending={favoritePending}
       onOpenCollection={item => openCollection(item, 'lyrics')}
     />
@@ -889,8 +906,8 @@ export function App() {
           <span>{duplicatePreview ? '返回查重' : '收起歌词'}</span>
         </span>
       </button>
-      <button className={current?.liked ? 'dock-heart liked' : 'dock-heart'} disabled={!current} aria-busy={favoritePending} aria-label={current?.liked ? '取消喜欢当前歌曲' : '喜欢当前歌曲'} aria-pressed={Boolean(current?.liked)} onClick={() => void toggleCurrentFavorite()}>
-        <Heart size={19} fill={current?.liked ? 'currentColor' : 'none'} />
+      <button className={favoriteLiked ? 'dock-heart liked' : 'dock-heart'} disabled={!current} aria-busy={favoritePending} aria-label={favoriteLiked ? '取消喜欢当前歌曲' : '喜欢当前歌曲'} aria-pressed={Boolean(favoriteLiked)} onClick={() => void toggleCurrentFavorite()}>
+        <Heart size={19} fill={favoriteLiked ? 'currentColor' : 'none'} />
       </button>
     </div>
   )
@@ -1596,8 +1613,8 @@ export function App() {
                 <strong>{current?.title || '尚未播放'}</strong>
                 <small>{current ? trackSubtitle(current) : '选择一首歌开始'}</small>
               </div>
-              <button className={current?.liked ? 'icon-action liked' : 'icon-action'} onClick={() => void toggleCurrentFavorite()} disabled={!current}>
-                <Heart size={19} fill={current?.liked ? 'currentColor' : 'none'} />
+              <button className={favoriteLiked ? 'icon-action liked' : 'icon-action'} onClick={() => void toggleCurrentFavorite()} disabled={!current} aria-label={favoriteLiked ? '取消喜欢当前歌曲' : '喜欢当前歌曲'} aria-pressed={Boolean(favoriteLiked)}>
+                <Heart size={19} fill={favoriteLiked ? 'currentColor' : 'none'} />
               </button>
             </div>
           </div>

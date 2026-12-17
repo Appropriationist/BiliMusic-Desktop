@@ -1013,7 +1013,7 @@ export type LargeSearchKind = 'song' | 'video' | 'creator'
 export function LargeSearch({query, setQuery, navigate, kind, setKind, onBack}: {readonly kind: LargeSearchKind; readonly setKind: (kind: LargeSearchKind) => void; readonly query: string; readonly setQuery: (q: string) => void; readonly navigate: Navigate; readonly onBack: () => void}) {
   const [input, setInput] = useState(query)
   const inputRef = useRef<HTMLInputElement>(null)
-  const videoTab = useRef<HTMLButtonElement>(null)
+  const searchTab = useRef<HTMLButtonElement>(null)
   const focusResults = useRef(false)
   const {history, onClear: clearHistory, clearing: clearingHistory} = useSearchHistory()
   const showExplore = useHasExploreSlots() && !query
@@ -1120,8 +1120,14 @@ export function LargeSearch({query, setQuery, navigate, kind, setKind, onBack}: 
     setInput(query)
     if (!query || !focusResults.current) return
     focusResults.current = false
-    videoTab.current?.focus({preventScroll: true})
+    searchTab.current?.focus({preventScroll: true})
   }, [query])
+  /**
+   * Submitting a plain query keeps whichever kind the person is looking at:
+   * 歌曲 on first entry, 视频 if they switched tabs before searching. Only an
+   * empty query or an explicit video link/BV input selects video, because
+   * those cannot be interpreted as a song title.
+   */
   const submit = (value: string) => {
     const keyword = value.trim()
     if (!keyword || isVideoSearchInput(keyword)) setKind('video')
@@ -1135,7 +1141,7 @@ export function LargeSearch({query, setQuery, navigate, kind, setKind, onBack}: 
   const exploreSearch = (keyword: string) => {
     dismissLargeKeyboard()
     focusResults.current = true
-    setKind('video')
+    if (!keyword.trim() || isVideoSearchInput(keyword)) setKind('video')
     submit(keyword)
   }
   const resolveSelectedSongs = async (songs: CatalogSong[], current: () => boolean) => {
@@ -1236,7 +1242,7 @@ export function LargeSearch({query, setQuery, navigate, kind, setKind, onBack}: 
       {!showExplore && (
         <div className="large-tabs" role="tablist" aria-label="搜索类型">
           {(['song', 'video', 'creator'] as const).map((tab, index) => (
-            <button ref={tab === 'video' ? videoTab : undefined} type="button" role="tab" aria-selected={kind === tab} key={tab} onClick={() => setKind(tab)}>
+            <button ref={tab === 'song' ? searchTab : undefined} type="button" role="tab" aria-selected={kind === tab} key={tab} onClick={() => setKind(tab)}>
               {['歌曲', '视频', 'UP主'][index]}
             </button>
           ))}
