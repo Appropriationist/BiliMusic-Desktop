@@ -46,7 +46,7 @@
       "build": 1,
       "file": "Vidless_0.1.1_Android_arm64-selfsigned.apk",
       "size": 23945464,
-      "sha256": "59996ef9747ba33ca2d37baa4ecde45fe66b930d5f046837c029f722124c1aa9",
+      "sha256": "c25fb8c2ea44b055c50aac86416c40dc354431a0ab6debd95d69d239ebb253a7",
       "channels": [
         {
           "id": "github",
