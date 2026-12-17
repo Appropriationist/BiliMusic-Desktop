@@ -1124,9 +1124,10 @@ export function LargeSearch({query, setQuery, navigate, kind, setKind, onBack}: 
   }, [query])
   /**
    * Submitting a plain query keeps whichever kind the person is looking at:
-   * 歌曲 on first entry, 视频 if they switched tabs before searching. Only an
-   * empty query or an explicit video link/BV input selects video, because
-   * those cannot be interpreted as a song title.
+   * 歌曲 on first entry, 视频 if they switched tabs before searching. Only a
+   * cleared query selects the default video tab (none to search) and an
+   * explicit video link/BV input selects video, because those cannot be
+   * interpreted as a song title.
    */
   const submit = (value: string) => {
     const keyword = value.trim()
@@ -1134,14 +1135,18 @@ export function LargeSearch({query, setQuery, navigate, kind, setKind, onBack}: 
     setInput(keyword)
     setQuery(keyword)
   }
+  /** Clearing is not a search: return to the music-first default landing. */
   const clear = () => {
-    submit('')
+    setInput('')
+    setQuery('')
+    setKind('song')
     inputRef.current?.focus({preventScroll: true})
   }
   const exploreSearch = (keyword: string) => {
     dismissLargeKeyboard()
     focusResults.current = true
     if (!keyword.trim() || isVideoSearchInput(keyword)) setKind('video')
+    else if (!query) setKind('song')
     submit(keyword)
   }
   const resolveSelectedSongs = async (songs: CatalogSong[], current: () => boolean) => {
@@ -1216,7 +1221,7 @@ export function LargeSearch({query, setQuery, navigate, kind, setKind, onBack}: 
   return (
     <>
       <header className="large-explore-top">
-        <button type="button" className="large-icon" aria-label="返回上一页" onClick={query ? () => submit('') : onBack}>
+        <button type="button" className="large-icon" aria-label="返回上一页" onClick={query ? clear : onBack}>
           <ArrowLeft />
         </button>
         <form

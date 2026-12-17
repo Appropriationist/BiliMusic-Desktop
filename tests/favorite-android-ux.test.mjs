@@ -86,8 +86,8 @@ test('car search defaults to songs, keeps the active tab across submit, and only
   assert.match(lib, /const searchTab = useRef<HTMLButtonElement>\(null\)/)
   assert.match(lib, /searchTab\.current\?\.focus\(\{preventScroll: true\}\)/)
   assert.equal((lib.match(/setKind\('video'\)/g) ?? []).length, 2)
-  assert.match(lib, /if \(!keyword \|\| isVideoSearchInput\(keyword\)\) setKind\('video'\)/)
-  assert.match(lib, /if \(!keyword\.trim\(\) \|\| isVideoSearchInput\(keyword\)\) setKind\('video'\)/)
+  assert.match(lib, /const clear = \(\) => \{\s*setInput\(''\)\s*setQuery\(''\)\s*setKind\('song'\)/)
+  assert.match(lib, /onClick=\{query \? clear : onBack\}/)
 })
 
 test('phone action rails keep labels on one line with intrinsic width, and only the desktop rail is icon-only', () => {
