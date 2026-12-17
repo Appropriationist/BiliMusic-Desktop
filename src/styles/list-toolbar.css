@@ -63,8 +63,8 @@
 .library-panel .library-action-rail button svg,
 .listening-library .library-action-rail button svg { position:static;display:block;width:18px;height:18px;flex:none; }
 .library-panel .library-action-rail button svg { width:17px;height:17px; }
-.library-panel .library-action-rail .organizer-label,
-.listening-library .library-action-rail .organizer-label { display:none; }
+/* The collapsed sidebar is too narrow for the label; the drawer has room. */
+:root[data-layout="desktop"] .library-panel .library-action-rail .organizer-label { display:none; }
 .library-panel .library-action-rail>.library-create-action,
 .listening-library .library-action-rail>.library-create-action { flex:none; }
 .library-panel .library-action-rail>.library-search-action,
@@ -100,7 +100,8 @@
 }
 :root[data-layout="mobile"] .listening-library .hub-summary small { font-size:inherit;color:inherit; }
 
-.ui-btn.locate-current-button { flex:0 0 auto; min-width:44px; min-height:44px; padding:0; color:var(--cyan); }
+.ui-btn.locate-current-button { flex:0 0 auto; min-width:44px; min-height:44px; padding:0 10px; color:var(--cyan); white-space:nowrap; }
+.ui-btn.locate-current-button > span { margin-left:6px; }
 .library-list-toolbar-compact .library-toolbar-icons>button.ui-btn.locate-current-button { display:inline-flex; }
 @media(max-width:380px) {
   .library-list-toolbar-compact.with-locate-current { flex-wrap:wrap; }

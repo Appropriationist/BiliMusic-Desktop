@@ -29,7 +29,7 @@ import {LargeSleep} from './Sleep'
 import {formatDuration} from '../shared/time'
 import {hydrateSourceTitles} from '../features/player/sourceTitles'
 import {installDirectionalFocus} from './focus'
-import {Card, Failure, LargeLibrary, LargePlaylist, LargeCollection, LargeCreator, LargeSearch, TrackRows, type Route, type LibraryTab} from './Library'
+import {Card, Failure, LargeLibrary, LargePlaylist, LargeCollection, LargeCreator, LargeSearch, TrackRows, type LargeSearchKind, type Route, type LibraryTab} from './Library'
 import {LargeControls, LargePlayer} from './Player'
 import {LargeDialog} from './LargeDialog'
 import {LargeSettings} from './Settings'
@@ -50,7 +50,7 @@ export function LargeScreenApp() {
   const updateAvailable = useUpdateStore(s => s.result?.status === 'available')
   const feedbackUnread = useFeedbackUpdates(state => state.unreadIds.size > 0)
   const [filters, setFilters] = useState<Record<string, string>>({}),
-    [searchKind, setSearchKind] = useState<'video' | 'creator'>('video')
+    [searchKind, setSearchKind] = useState<LargeSearchKind>('video')
   const [route, setRoute] = useState<Route>({kind: 'home'}),
     [tab, setTab] = useState<LibraryTab>('playlists'),
     [query, setQuery] = useState('')
@@ -318,7 +318,7 @@ export function LargeScreenApp() {
           {route.kind === 'creator' && <LargeCreator route={route} navigate={navigate} replace={setRoute} />}
           {route.kind === 'search' && <LargeSearch kind={searchKind} setKind={setSearchKind} query={query} setQuery={setQuery} navigate={navigate} onBack={back} />}
           {route.kind === 'offline' && <LargeOffline />}
-          {route.kind === 'settings' && <LargeSettings onOpenExtensions={() => navigate({kind: 'extensions'})} onOpenPluginSettings={() => navigate({kind: 'plugin-settings'})} />}
+          {route.kind === 'settings' && <LargeSettings onOpenPluginSettings={() => navigate({kind: 'plugin-settings'})} />}
           {extensionsDetail && (
             <>
               <header className="recommendation-topbar large-recommendation-topbar">

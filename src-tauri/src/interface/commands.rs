@@ -1,4 +1,4 @@
-﻿use super::account::check_account_session;
+use super::account::check_account_session;
 use crate::domain::track::SourceIdentity;
 use crate::infrastructure::database::Database;
 use crate::infrastructure::media_proxy::MediaProxy;
@@ -372,6 +372,24 @@ pub fn playlist_replace_video(
             "歌单条目已变化，请重新打开歌曲操作",
         )),
     }
+}
+
+/// Editable playlists that currently hold this track, so "更换视频" can be
+/// opened for the playing song without the player knowing which list it came
+/// from. Favorites is returned first when the track is liked.
+#[tauri::command]
+pub fn playlist_replace_targets(
+    database: State<'_, Database>,
+    expected_account_session: String,
+    track_id: String,
+) -> Result<Vec<PlaylistRecord>, CommandError> {
+    let connection = database
+        .0
+        .lock()
+        .map_err(|_| CommandError::database("数据库正忙"))?;
+    check_account_session(&connection, &expected_account_session)?;
+    PlaylistRepository::editable_containing(&connection, &track_id)
+        .map_err(CommandError::database)
 }
 
 #[tauri::command]
@@ -1114,6 +1132,26 @@ pub fn library_save_track(
         .map_err(|_| CommandError::database("数据库正忙"))?;
     check_account_session(&connection, &expected_account_session)?;
     LibraryRepository::upsert(&mut connection, &track).map_err(CommandError::database)
+}
+
+#[tauri::command]
+pub fn library_remove_saved(
+    database: State<'_, Database>,
+    expected_account_session: String,
+    track_ids: Vec<String>,
+) -> Result<usize, CommandError> {
+    if track_ids.is_empty() {
+        return Err(CommandError::validation("请先选择要移除的歌曲"));
+    }
+    if track_ids.len() > 1000 {
+        return Err(CommandError::validation("一次最多移除 1000 首歌曲"));
+    }
+    let connection = database
+        .0
+        .lock()
+        .map_err(|_| CommandError::database("数据库正忙"))?;
+    check_account_session(&connection, &expected_account_session)?;
+    LibraryRepository::remove_saved(&connection, &track_ids).map_err(CommandError::database)
 }
 
 #[tauri::command]

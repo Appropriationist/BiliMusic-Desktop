@@ -1,4 +1,5 @@
 import {LocateCurrentButton} from '../../shared/LocateCurrentButton'
+import {ConfirmRemovalDialog} from '../../shared/ConfirmRemovalDialog'
 import {useListRows} from '../../shared/useListRows'
 import {afterListMotion} from '../../shared/navigationListMotion'
 import {useListDataDuringNavigation, useListReveal} from '../../shared/useListMotion'
@@ -12,7 +13,7 @@ import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {Heart, Library, ListPlus, Play, Search} from '../../shared/icons'
 import {useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react'
 import type {Track} from '../../domain/track'
-import {commandErrorMessage, FAVORITES_PLAYLIST_ID, listLibraryTracks, listPlaylistTracks, listRecentTracks, removeTracksFromPlaylist, reorderPlaylist, toggleStoredFavorite} from '../../services/desktopApi'
+import {commandErrorMessage, FAVORITES_PLAYLIST_ID, listLibraryTracks, listPlaylistTracks, listRecentTracks, removeSavedTracks, removeTracksFromPlaylist, reorderPlaylist, toggleStoredFavorite} from '../../services/desktopApi'
 import {createPortal} from 'react-dom'
 import type {Playlist} from '../../domain/library'
 import {playlistTrackTitle, sortPlaylistTracks, sortTracks} from '../../services/listOrdering'
@@ -27,10 +28,15 @@ import {ListSearch, matchesTrackSearch} from '../../shared/ListSearch'
 import {ListSort, useListSort} from '../../shared/ListSort'
 import {PlayingMark} from '../../shared/PlayingMark'
 import type {TabOption} from '../../shared/SegmentedTabs'
+import {SegmentedTabs} from '../../shared/SegmentedTabs'
 import {formatTrackDuration} from '../../shared/time'
 import {useCompactLayout} from '../../shared/useCompactLayout'
 import {useLocateCurrentRow} from '../../shared/useLocateCurrentRow'
 import {SwipeTabPages} from '../../shared/SwipeTabPages'
+import {CollectionsView} from '../collections/CollectionsView'
+import {CreatorsView} from '../collections/CreatorsView'
+import type {Collection} from '../../services/collections'
+import {PlaylistsView} from './PlaylistsView'
 import {usePlayerStore} from '../player/playerStore'
 import {PlaylistMenu} from './PlaylistEntry'
 import {showTrackMenu} from './trackActionStore'
@@ -47,16 +53,89 @@ import {PlaylistDuplicateReview, usePlaylistDuplicateNotice} from './PlaylistDup
 import {canEditPlaylistTracks} from './playlistEditing'
 import type {ImportedEntry, ImportedEntriesSnapshot} from '../../domain/importedEntry'
 
-export type LibraryTab = 'saved' | 'recent'
-const libraryTabs: TabOption<LibraryTab>[] = [
-  {id: 'saved', label: '已收藏'},
-  {id: 'recent', label: '最近播放'}
+export type LibraryTab = 'recent' | 'saved' | 'playlists' | 'collections' | 'creators'
+export type LibraryScope = 'home' | 'library'
+const homeTabs: TabOption<LibraryTab>[] = [
+  {id: 'recent', label: '最近播放'},
+  {id: 'playlists', label: '歌单'}
 ]
-export function MusicLibraryView({tab, onTabChange, fill, active = true}: {readonly tab: LibraryTab; readonly onTabChange: (tab: LibraryTab) => void; readonly fill?: boolean; readonly active?: boolean}) {
+const musicTabs: TabOption<LibraryTab>[] = [
+  {id: 'saved', label: '已收藏'},
+  {id: 'collections', label: '收藏'},
+  {id: 'creators', label: '关注'}
+]
+export function MusicLibraryView({
+  tab,
+  onTabChange,
+  fill,
+  scope = 'library',
+  scrollable = false,
+  active = true,
+  playlists,
+  playlistsLoading,
+  onOpenPlaylist,
+  onPlaylistRemoved,
+  onCreatePlaylist,
+  onImportPlaylist,
+  onOpenCollection,
+  onOpenFolder,
+  onOpenCreatorFolder
+}: {
+  readonly tab: LibraryTab
+  readonly onTabChange: (tab: LibraryTab) => void
+  readonly fill?: boolean
+  readonly scope?: LibraryScope
+  /** Inline (non-pager) tabs for a host page that scrolls vertically. */
+  readonly scrollable?: boolean
+  readonly active?: boolean
+  readonly playlists: Playlist[]
+  readonly playlistsLoading?: boolean
+  readonly onOpenPlaylist: (id: string) => void
+  readonly onPlaylistRemoved: (id: string) => void
+  readonly onCreatePlaylist: () => void
+  readonly onImportPlaylist: () => void
+  readonly onOpenCollection: (item: Collection) => void
+  readonly onOpenFolder: (id: string) => void
+  readonly onOpenCreatorFolder: (id: string) => void
+}) {
+  const tabs = scope === 'home' ? homeTabs : musicTabs
+  const panel = (pane: LibraryTab, selected: boolean) =>
+    pane === 'recent' ? (
+      <LibraryView recent active={selected} />
+    ) : pane === 'saved' ? (
+      <LibraryView active={selected} />
+    ) : pane === 'playlists' ? (
+      <PlaylistsView
+        playlists={playlists}
+        loading={playlistsLoading}
+        onOpen={onOpenPlaylist}
+        onRemoved={onPlaylistRemoved}
+        onCreate={onCreatePlaylist}
+        onImport={onImportPlaylist}
+        onCollectionOpen={onOpenCollection}
+        onOpenFolder={onOpenFolder}
+        section="playlists"
+        onSectionChange={() => undefined}
+        embedded
+      />
+    ) : pane === 'collections' ? (
+      <CollectionsView hideHeading onOpenFolder={onOpenFolder} onOpenLinked={onOpenPlaylist} onLinkedRemoved={onPlaylistRemoved} onSelect={onOpenCollection} />
+    ) : (
+      <CreatorsView followed onOpen={onOpenCollection} onOpenFolder={onOpenCreatorFolder} />
+    )
+  if (scrollable)
+    return (
+      <div className="music-library music-library-inline">
+        <SegmentedTabs tabs={tabs} value={tab} onChange={onTabChange} idPrefix={`${scope}-tab`} panelId={`${scope}-music-panel`} label="我的音乐" className="library-tabs" />
+        <div id={`${scope}-music-panel`} role="tabpanel" aria-labelledby={`${scope}-tab-${tab}`}>
+          <div className="segmented-panel" key={tab}>{panel(tab, active)}</div>
+        </div>
+      </div>
+    )
   return (
     <div className="music-library">
       <SwipeTabPages
-        tabs={libraryTabs}
+        tabs={tabs}
         value={tab}
         onChange={onTabChange}
         idPrefix="library-tab"
@@ -64,7 +143,10 @@ export function MusicLibraryView({tab, onTabChange, fill, active = true}: {reado
         label="音乐库视图"
         className="library-tabs"
         fill={fill}
-        renderPanel={(pane, selected) => (<LibraryView recent={pane === 'recent'} active={active && selected} />)}
+        renderPanel={(pane, selected) => {
+          const content = panel(pane, active && selected)
+          return content
+        }}
       />
     </div>
   )
@@ -151,6 +233,16 @@ export function LibraryView({
     })
   }, [trackRows, client, active])
   const refresh = () => Promise.all([client.invalidateQueries({queryKey: accountQueryKey('library')}), client.invalidateQueries({queryKey: accountQueryKey('playlists')}), client.invalidateQueries({queryKey: accountQueryKey('home-recent')})])
+  const [savedDelete, setSavedDelete] = useState<Track[]>()
+  const removeSaved = async (selected: Track[], current: () => boolean) => {
+    const epoch = accountEpoch()
+    await removeSavedTracks(selected.map(track => track.id))
+    if (!current() || epoch !== accountEpoch()) return
+    selected.forEach(track => updatePlayerTrack({...track, liked: false}))
+    selection.exit()
+    setDeleteNotice(`已从音乐库移除 ${selected.length} 首`)
+    await refresh()
+  }
   /*
     Deletion requested from the right-click menu.
 
@@ -165,6 +257,10 @@ export function LibraryView({
       if (!Array.isArray(detail) || !detail.length) return
       if (recent) {
         setHistoryDelete(detail)
+        return
+      }
+      if (!playlist) {
+        setSavedDelete(detail)
         return
       }
       if (playlist) {
@@ -209,6 +305,7 @@ export function LibraryView({
     items: displayTracks.map(track => ({id: track.id})),
     rowAttribute: 'data-track-id',
     enabled: active && displayTracks.length > 0 && !organizer.editing,
+    selectionMode: selection.selecting,
     onSelect: (ids, additive) => selection.selectMany(ids, additive, previousIds.current)
   })
   const playingIndex = playlist ? displayTracks.findIndex(track => track.id === currentId) : -1
@@ -264,8 +361,8 @@ export function LibraryView({
       <header>
         <div>
           <span className="eyebrow">YOUR COLLECTION</span>
-          <h2>{playlist?.name || (recent ? '最近播放' : '已收藏')}</h2>
-          <p>{playlist ? `${playlist.trackCount} 首歌曲 · ${playlist.isSystem ? '默认歌单，点击红心即可收藏或取消喜欢。' : '本地歌单'}` : recent ? '按最近一次播放整理，播放历史不会自动加入收藏。' : '收藏喜欢的歌曲，或将歌曲加入歌单，统一整理在这里。'}</p>
+          <h2>{playlist?.name || (recent ? '最近播放' : '音乐库收藏')}</h2>
+          <p>{playlist ? `${playlist.trackCount} 首歌曲 · ${playlist.isSystem ? '默认歌单，点击红心即可收藏或取消喜欢。' : '本地歌单'}` : recent ? '按最近一次播放整理，播放历史不会自动加入收藏。' : '存放在这里的歌曲，可继续播放或整理；下载的文件不会因移除歌曲而删除。'}</p>
         </div>
       </header>
 
@@ -275,6 +372,8 @@ export function LibraryView({
             allowAutoMatch
             selection={selection}
             total={visibleTracks.length}
+            removeTitle={playlist ? undefined : recent ? undefined : '从音乐库移除'}
+            removeMessage={playlist || recent ? undefined : count => `从音乐库移除已选的 ${count} 首歌曲？会从收藏与所有歌单中移除；已下载的歌曲文件不受影响。`}
             onMatched={ids => {
               void duplicates.review(ids).catch(() => undefined)
             }}
@@ -291,7 +390,13 @@ export function LibraryView({
                     if (isFavorites) selected.forEach(track => updatePlayerTrack({...track, liked: false}))
                     await refresh()
                   }
-                : undefined
+                : async selected => {
+                    const epoch = accountEpoch()
+                    await removeSavedTracks(selected.map(track => track.id))
+                    if (epoch !== accountEpoch()) return
+                    selected.forEach(track => updatePlayerTrack({...track, liked: false}))
+                    await refresh()
+                  }
             }
           />
         ) : (
@@ -392,12 +497,13 @@ export function LibraryView({
           {organizer.error}
         </p>
       )}
+      {organizer.hint}
       <div>
         {loadingTracks && <ListSkeleton label="正在读取歌曲" />}
         {tracks.isError && <LibraryEmpty title="资料库读取失败" detail={commandErrorMessage(tracks.error)} />}
         {trackRows?.length === 0 && (
           <LibraryEmpty
-            title={isFavorites ? '还没有喜欢的歌曲' : playlist ? '歌单还是空的' : recent ? '还没有播放记录' : '还没有收藏的歌曲'}
+            title={isFavorites ? '还没有喜欢的歌曲' : playlist ? '歌单还是空的' : recent ? '还没有播放记录' : '还没有保存在这里的歌曲'}
             detail={isFavorites ? '点击歌曲旁的红心，或通过“加入歌单”添加到我喜欢。' : playlist ? '通过歌曲菜单把歌曲加入这里。' : recent ? '播放过的歌曲会出现在这里。' : '点击红心，或把歌曲加入歌单后，它会出现在这里。'}
           />
         )}
@@ -430,19 +536,30 @@ export function LibraryView({
               const unavailable = offlineUnavailable(track, offline) && !pending
               const originalSong = track.titleOverridden ? undefined : entry?.song
               const pendingNotice = pending ? (importResolutionFailure(entry!.entryId) || entry?.message || '播放时自动匹配视频') : undefined
-              const rowActions = editable ? {replaceVideo: () => (entry ? setReplacement(entry) : setReplaceTrack(track))} : undefined
+              // Playlist and favorites removal already belongs to TrackActions
+              // (it owns the confirmation and knows the current playlist id).
+              const removeTrack = recent
+                ? {label: '删除播放记录', run: () => setHistoryDelete([track])}
+                : playlist
+                  ? undefined
+                  : {label: '从音乐库移除', run: () => setSavedDelete([track])}
+              const rowActions = {
+                ...(editable ? {replaceVideo: () => (entry ? setReplacement(entry) : setReplaceTrack(track))} : {}),
+                removeTrack
+              }
               return (
                 <article
-                  className={selection.selecting ? 'library-track selecting' : 'library-track playing-row'}
+                  className={selection.selecting ? `library-track selecting${selection.ids.has(track.id) ? ' selected' : ''}` : 'library-track playing-row'}
                   {...organizer.rowProps(track.id)}
                   data-track-id={track.id}
+                  data-selected={selection.selecting && selection.ids.has(track.id) ? 'true' : undefined}
                   data-offline-unavailable={unavailable || undefined}
                   data-import-entry={entry?.entryId}
                   data-pending-import={pending || undefined}
                   data-current-row={currentId === track.id ? track.id : undefined}
                   key={track.id}
                   onDoubleClick={event => {
-                    if (selection.selecting || unavailable || (event.target as Element).closest('button, a, input, label, [role="button"]')) {
+                    if (selection.selecting || unavailable || (event.target as Element).closest('button, a, input, label')) {
                       return
                     }
                     void play(visibleTracks, track.id)
@@ -470,7 +587,7 @@ export function LibraryView({
                 >
                   {selection.selecting ? (
                     <label className="library-art-select">
-                      <input className="track-select" type="checkbox" aria-label={`选择 ${track.title}`} checked={selection.ids.has(track.id)} onChange={() => selection.toggle(track.id)} />
+                      <input className="track-select" type="checkbox" aria-label={`选择 ${track.title}`} checked={selection.ids.has(track.id)} onClick={event => event.stopPropagation()} onChange={() => selection.toggle(track.id)} />
                       <span className="library-art">{originalSong?.coverUrl || track.coverUrl ? <Artwork variant="thumbnail" src={originalSong?.coverUrl || track.coverUrl} adaptAspect /> : <span className={`tone-${index % 4}`} />}</span>
                     </label>
                   ) : (
@@ -484,6 +601,7 @@ export function LibraryView({
                   )}
                   <div
                     className="library-copy"
+                    data-selection-target={selection.selecting ? 'true' : undefined}
                     data-playback-space-pointer={(!selection.selecting && !unavailable) || undefined}
                     role={selection.selecting ? undefined : 'button'}
                     aria-current={currentId === track.id ? 'true' : undefined}
@@ -494,7 +612,7 @@ export function LibraryView({
                       else if (!unavailable) void play(visibleTracks, track.id)
                     }}
                     onKeyDown={event => {
-                      if (!unavailable && !selection.selecting && (event.key === 'Enter' || event.key === ' ')) {
+                      if (!selection.selecting && !unavailable && (event.key === 'Enter' || event.key === ' ')) {
                         event.preventDefault()
                         void play(visibleTracks, track.id)
                       }
@@ -571,6 +689,16 @@ export function LibraryView({
             void refresh()
           }}
         />
+      )}
+      {savedDelete && active && !playlist && !recent && (
+        <ConfirmRemovalDialog
+          title="从音乐库移除"
+          confirmLabel="移除歌曲"
+          onClose={() => setSavedDelete(undefined)}
+          onConfirm={current => removeSaved(savedDelete, current)}
+        >
+          从音乐库移除已选的 {savedDelete.length} 首歌曲？会从收藏与所有歌单中移除；已下载的歌曲文件不受影响。
+        </ConfirmRemovalDialog>
       )}
       {historyDelete && active && !playlist && (
         <HistoryDeleteDialog

@@ -1,4 +1,4 @@
-import {Play, UserRound} from './icons'
+import {Play, Square, SquareCheck, UserRound} from './icons'
 import type {MouseEventHandler, ReactNode, Ref} from 'react'
 import type {BiliVideoAccess} from '../domain/bilibili'
 import {Artwork} from './Artwork'
@@ -24,6 +24,7 @@ export function VideoResultRow({
   access,
   currentId,
   disabled,
+  selected,
   onClick,
   onContextMenu,
   actions
@@ -42,15 +43,22 @@ export function VideoResultRow({
   readonly access?: BiliVideoAccess
   readonly currentId?: string
   readonly disabled?: boolean
+  /** Defined while the surrounding list is in multi-select; true means ticked. */
+  readonly selected?: boolean
   readonly onClick: () => void
   readonly onContextMenu?: MouseEventHandler<HTMLButtonElement>
   readonly actions?: ReactNode
 }) {
   const showStats = playCount !== undefined || Boolean(publishedAt)
   return (
-    <div className="video-result-row playing-row" data-current-row={currentId}>
+    <div className="video-result-row playing-row" data-current-row={currentId} data-selected={selected ? 'true' : undefined}>
       <button type="button" className="video-result-play" aria-label={ariaLabel} aria-current={currentId ? 'true' : undefined} data-focus={focusId} disabled={disabled} onContextMenu={onContextMenu} onClick={onClick}>
         <span className="video-result-cover">
+          {selected !== undefined && (
+            <span className="video-result-select" aria-hidden="true">
+              {selected ? <SquareCheck size={18} /> : <Square size={18} />}
+            </span>
+          )}
           <Artwork variant="thumbnail" src={coverUrl} elementRef={coverRef} />
           {durationSeconds !== undefined && durationSeconds > 0 && <span className="video-result-duration">{formatDuration(durationSeconds)}</span>}
           <span className="video-result-play-icon" aria-hidden="true">

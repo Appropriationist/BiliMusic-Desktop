@@ -141,6 +141,7 @@ export function LinkedSelectionActions({
           完成
         </button>
       </div>
+      <p className="batch-selection-hint">点击视频行即可选择，再点一次取消；选好后点「完成」退出多选。</p>
       {feedback && (
         <p className="batch-message" role="status">
           {feedback}

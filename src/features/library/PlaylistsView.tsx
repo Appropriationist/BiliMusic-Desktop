@@ -5,7 +5,6 @@ import {useRef, useState} from 'react'
 import {useListPreferences, playlistEntity} from '../../services/listPreferences'
 import {rankList} from '../../services/listOrdering'
 import {useOrganizer, type Organizer} from '../../shared/useOrganizer'
-import {CreatorsView} from '../collections/CreatorsView'
 import {Plus} from '../../shared/icons'
 import {CollectionsView} from '../collections/CollectionsView'
 import type {Playlist} from '../../domain/library'
@@ -19,9 +18,10 @@ import {isMobile} from '../../services/platform'
 
 const tabs = [
   {id: 'playlists', label: '歌单'},
-  {id: 'collections', label: '收藏'},
-  {id: 'creators', label: '关注'}
+  {id: 'collections', label: '收藏'}
 ] as const
+
+export type HubSection = 'playlists' | 'collections'
 
 export function PlaylistsView({
   playlists,
@@ -32,9 +32,9 @@ export function PlaylistsView({
   onImport,
   onCollectionOpen,
   onOpenFolder,
-  onOpenCreatorFolder,
   section,
-  onSectionChange
+  onSectionChange,
+  embedded
 }: {
   readonly playlists: Playlist[]
   readonly loading?: boolean
@@ -44,9 +44,10 @@ export function PlaylistsView({
   readonly onImport: () => void
   readonly onCollectionOpen: (item: Collection) => void
   readonly onOpenFolder: (id: string) => void
-  readonly onOpenCreatorFolder: (id: string) => void
-  readonly section: 'playlists' | 'collections' | 'creators'
-  readonly onSectionChange: (section: 'playlists' | 'collections' | 'creators') => void
+  readonly section: HubSection
+  readonly onSectionChange: (section: HubSection) => void
+  /** Tabs already exist when embedded in MusicLibraryView. */
+  readonly embedded?: boolean
 }) {
   const compact = useCompactLayout()
   const tabletWide = isMobile && !compact
@@ -59,6 +60,31 @@ export function PlaylistsView({
     '整理歌单',
     {layout: 'grid'}
   )
+  if (embedded)
+    return (
+      <>
+        {organizer.error && (
+          <p className="inline-error" role="alert">
+            {organizer.error}
+          </p>
+        )}
+        {organizer.hint}
+        <HubToolbar
+          className="listening-tools"
+          summary=""
+          actions={
+            <div className="hub-toolbar-actions library-action-rail">
+              {organizer.controls}
+              <button type="button" className="collection-icon library-create-action" aria-label="新建歌单" disabled={organizer.editing} onClick={onCreate}>
+                <Plus size={18} />
+              </button>
+              <ImportPlaylistButton disabled={organizer.editing} onClick={onImport} />
+            </div>
+          }
+        />
+        <PlaylistGrid playlists={organizer.order(ordered, playlistEntity)} organizer={organizer} active loading={!visible} onOpen={onOpen} onRemoved={onRemoved} />
+      </>
+    )
   return (
     <section className="playlists-view listening-library">
       <SwipeTabPages
@@ -73,7 +99,6 @@ export function PlaylistsView({
         renderPanel={(pane, active) => {
           let actionsHost: HTMLDivElement | null | undefined
           if (tabletWide) actionsHost = active ? headerActions : null
-          if (pane === 'creators') return <CreatorsView followed actionsHost={actionsHost} onOpen={onCollectionOpen} onOpenFolder={onOpenCreatorFolder} />
           if (pane === 'collections') return <CollectionsView hideHeading actionsHost={actionsHost} onOpenFolder={onOpenFolder} onOpenLinked={onOpen} onLinkedRemoved={onRemoved} onSelect={onCollectionOpen} />
           return (
             <>
@@ -96,6 +121,7 @@ export function PlaylistsView({
                   {organizer.error}
                 </p>
               )}
+              {organizer.hint}
               <PlaylistGrid playlists={organizer.order(ordered, playlistEntity)} organizer={organizer} active={active} loading={!visible} onOpen={onOpen} onRemoved={onRemoved} />
             </>
           )

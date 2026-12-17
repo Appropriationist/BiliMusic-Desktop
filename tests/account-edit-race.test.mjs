@@ -108,6 +108,7 @@ test('track menus keep video actions outside playlists and only offer removal fo
     const items = labels(id)
     assert.ok(items.includes('下一首播放'))
     assert.equal(items.includes('从当前歌单移除'), id === 'custom')
+    assert.equal(items.includes('从我喜欢移除'), id === 'system:favorites')
     assert.ok(!items.some(label => ['播放', '查看简介', '取消喜欢'].includes(label)))
   }
 })

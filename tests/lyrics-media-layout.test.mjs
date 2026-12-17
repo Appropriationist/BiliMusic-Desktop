@@ -26,6 +26,7 @@ for (const [module, names] of Object.entries({
   FloatingLyricsToggle: ['FloatingLyricsToggle'],
   SeasonBrowser: ['SeasonBrowser'],
   MobilePlaybackRate: ['MobilePlaybackRate', 'PlaybackRateEntry'],
+  PlaybackModeButton: ['PlaybackModeButton', 'PlaybackModeOption'],
   PlaybackSettings: ['PlaybackSettings'],
   SleepTimer: ['SleepTimerEntry'],
   MetadataDialog: ['MetadataDialog'],

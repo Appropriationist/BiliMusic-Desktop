@@ -299,3 +299,27 @@ test('ordinary playlist replacement refreshes the player queue and current track
   assert.equal(calls[0][3], undefined)
   assert.deepEqual(calls[1], ['saved', choice.track.id])
 })
+test('a song outside every editable playlist replaces only the current playback', async () => {
+  const currentTrack = {...choice.track, id: 'old-source', title: '搜索里的歌'}
+  const calls = []
+  let saved = 0
+  const h = await ready({
+    sessionOnly: true,
+    entry: undefined,
+    currentTrack,
+    onSaved() {
+      saved++
+    }
+  })
+  globalThis.panelApi.replace = async () => assert.fail('session-only replacement must not write a playlist')
+  globalThis.panelApi.refreshPlaylist = (...args) => calls.push(args)
+  h.render()
+  assert.match(h.text(), /仅本次播放/)
+  await h.get(`选择视频 ${item.title}`).props.onClick()
+  await tick()
+  assert.equal(saved, 1)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], currentTrack)
+  assert.equal(calls[0][1], choice.track)
+  assert.equal(h.text().includes('仅本次播放'), true)
+})

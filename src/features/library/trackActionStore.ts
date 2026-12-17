@@ -12,6 +12,11 @@ export type TrackMenuActions = {
   linkedVideo?: {onRemove: () => void; multipart: boolean}
   editLyrics?: boolean
   /**
+   * Remove this one row from the list it was opened in. Injected by the list
+   * (history, favorites) because only it knows which removal that means.
+   */
+  removeTrack?: {label: string; run: () => void; unavailable?: boolean}
+  /**
    * Set when this track is already downloaded.
    *
    * The menu offered "下载歌曲" for every Bilibili track, including ones already on

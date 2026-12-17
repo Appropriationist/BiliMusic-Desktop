@@ -4,7 +4,6 @@ import {ListSkeleton} from '../../shared/ListSkeleton'
 import {accountQueryKey} from '../../services/queryKeys'
 import {canManageVisibility, videoScope} from '../../domain/contentVisibility'
 import {chooseDownload} from '../downloads/downloadRequest'
-import {downloadSelectionMessage, prepareDownloadSelection} from '../downloads/downloadSelection'
 import {CollectionDialog} from '../../shared/CollectionDialog'
 import {VideoResultRow} from '../../shared/VideoResultRow'
 import {CreatorsView} from '../collections/CreatorsView'
@@ -15,7 +14,7 @@ import {toTrack} from '../../services/collectionTrack'
 import {listCollections, type Collection, type Collections} from '../../services/collections'
 import {CollectionBookmark, CollectionMenu} from '../collections/CollectionsView'
 import {useInfiniteQuery, useQuery, useQueryClient} from '@tanstack/react-query'
-import {ChevronDown, CircleAlert, Columns2, Download, Heart, ListPlus, ListVideo, LoaderCircle, Play, RefreshCw, SearchX, Waves} from '../../shared/icons'
+import {ChevronDown, CircleAlert, Columns2, Download, Heart, ListChecks, ListPlus, ListVideo, LoaderCircle, Play, RefreshCw, SearchX, Square, SquareCheck, Waves} from '../../shared/icons'
 import {useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode} from 'react'
 import type {Track} from '../../domain/track'
 import {accountEpoch} from '../../services/accountScope'
@@ -29,10 +28,11 @@ import {useVisibleVideoPages} from '../../shared/useVisibleVideoPages'
 import {LoadMore} from '../../shared/LoadMore'
 import {Artwork} from '../../shared/Artwork'
 import {VideoPartsList} from '../library/VideoPartsList'
-import {chooseVideoPlaylist} from '../library/trackActionStore'
+import {chooseTrackPlaylist, chooseVideoPlaylist} from '../library/trackActionStore'
 import {SongList} from './SongList'
 import {pickVersionPart} from './versionPart'
 import type {CatalogSong, SongVersion} from '../../domain/bilibili'
+import {downloadSelectionMessage, prepareDownloadSelection} from '../downloads/downloadSelection'
 import './search-results.css'
 
 type ExpandedState = {open?: boolean; loading?: boolean; detail?: BiliVideoParts; error?: string; request?: number}
@@ -72,6 +72,24 @@ function VideoResultsView({query, active = true, onCollectionOpen}: VideoResults
   }, [actionNotice])
   const [downloadResolving, setDownloadResolving] = useState<string>()
   const downloadIntent = useRef(0)
+  const [selecting, setSelecting] = useState(false)
+  const [selectedBvids, setSelectedBvids] = useState<Set<string>>(() => new Set())
+  const [batchBusy, setBatchBusy] = useState(false)
+  const [batchMessage, setBatchMessage] = useState<{kind: 'error' | 'info'; text: string} | null>(null)
+  const batchRequest = useRef(0)
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+      batchRequest.current++
+    }
+  }, [])
+  useEffect(() => {
+    setSelecting(false)
+    setSelectedBvids(new Set())
+    setBatchMessage(null)
+  }, [listKey])
   const client = useQueryClient()
   useQuery({queryKey: accountQueryKey('collections'), queryFn: listCollections, enabled: active})
   const resultsSection = useRef<HTMLElement>(null)
@@ -200,6 +218,71 @@ function VideoResultsView({query, active = true, onCollectionOpen}: VideoResults
       })
     }
   }
+  const toggleResult = (bvid: string) =>
+    setSelectedBvids(existing => {
+      const next = new Set(existing)
+      if (next.has(bvid)) next.delete(bvid)
+      else next.add(bvid)
+      return next
+    })
+  const exitBatch = () => {
+    setSelecting(false)
+    setSelectedBvids(new Set())
+    setBatchMessage(null)
+  }
+  const batchItems = items.filter(item => selectedBvids.has(item.bvid))
+  const expandBatch = async (chosen: BiliSearchItem[]) => {
+    const tracks: Track[] = []
+    let failed = 0
+    for (const item of chosen) {
+      if (batchRequest.current === 0) break
+      try {
+        const detail = await getVideoParts(item.bvid)
+        const parts = detail.parts.map(part => toTrack(detail, part))
+        if (parts.length) tracks.push(...parts)
+        else failed++
+      } catch {
+        failed++
+      }
+    }
+    return {tracks, failed}
+  }
+  const runVideoBatch = async (action: 'next' | 'playlist' | 'download') => {
+    if (batchBusy || !batchItems.length) return
+    const request = ++batchRequest.current
+    const epoch = accountEpoch()
+    const current = () => alive.current && batchRequest.current === request && epoch === accountEpoch()
+    setBatchBusy(true)
+    setActionNotice(null)
+    setBatchMessage(null)
+    try {
+      const {tracks, failed} = await expandBatch(batchItems)
+      if (!current()) return
+      if (action === 'playlist') {
+        if (tracks.length) chooseTrackPlaylist(tracks)
+        if (failed) setBatchMessage({kind: 'error', text: `${failed} 个视频未读取到分 P`})
+        return
+      }
+      if (!tracks.length) {
+        setBatchMessage({kind: 'error', text: '所选视频没有可播放的分 P'})
+        return
+      }
+      if (action === 'next') {
+        playNext(tracks)
+        setBatchMessage({kind: failed ? 'error' : 'info', text: failed ? `已将 ${tracks.length} 首设为下一首播放，${failed} 个视频未读取到分 P` : `已将 ${tracks.length} 首设为下一首播放`})
+      } else {
+        const result = await prepareDownloadSelection(tracks, undefined, current)
+        if (!result || !current()) return
+        if (result.tracks.length) chooseDownload(result.tracks)
+        const message = downloadSelectionMessage(result.failed + failed, result.tracks.length)
+        if (message) setBatchMessage({kind: result.tracks.length ? 'info' : 'error', text: message})
+      }
+    } catch (cause) {
+      if (current()) setBatchMessage({kind: 'error', text: commandErrorMessage(cause)})
+    } finally {
+      if (alive.current && epoch === accountEpoch()) setBatchBusy(false)
+    }
+  }
   const resultAction = async (item: BiliSearchItem, action: 'playlist' | 'queue' | 'play' | 'download', useSeason = true) => {
     const request = action === 'play' ? ++selection.current : selection.current
     const downloadRequest = action === 'download' ? ++downloadIntent.current : 0
@@ -309,6 +392,10 @@ function VideoResultsView({query, active = true, onCollectionOpen}: VideoResults
     <section ref={resultsSection} className="search-results video-result-layout" aria-label="视频搜索结果" data-columns={twoColumns || undefined}>
       <header className="search-results-toolbar">
         <span>约 {searchData?.pages[0]?.total?.toLocaleString()} 个视频</span>
+        <button type="button" className="search-layout-button" aria-pressed={selecting} disabled={!items.length} onClick={() => (selecting ? exitBatch() : setSelecting(true))}>
+          <ListChecks size={16} aria-hidden="true" />
+          {selecting ? '完成' : '多选'}
+        </button>
         {showLayout && (
           <button type="button" className="search-layout-button" disabled={!roomForColumns} aria-pressed={twoColumns} onClick={toggleLayout} title={columns ? '切换为单列列表' : '切换为双列列表'}>
             <Columns2 size={16} aria-hidden="true" />
@@ -316,6 +403,35 @@ function VideoResultsView({query, active = true, onCollectionOpen}: VideoResults
           </button>
         )}
       </header>
+      {selecting && (
+        <div className="search-batch" role="toolbar" aria-label="已选视频操作">
+          <button type="button" disabled={batchBusy} onClick={() => setSelectedBvids(selectedBvids.size === items.length ? new Set() : new Set(items.map(item => item.bvid)))}>
+            {selectedBvids.size === items.length && items.length ? '取消全选' : '全选'}
+          </button>
+          <span role="status">已选 {selectedBvids.size} 个视频</span>
+          <button type="button" disabled={batchBusy || !batchItems.length} onClick={() => void runVideoBatch('next')}>
+            <ListPlus size={15} />
+            下一首播放
+          </button>
+          <button type="button" disabled={batchBusy || !batchItems.length} onClick={() => void runVideoBatch('playlist')}>
+            <ListPlus size={15} />
+            加入歌单
+          </button>
+          <button type="button" disabled={batchBusy || !batchItems.length} onClick={() => void runVideoBatch('download')}>
+            <Download size={15} />
+            下载所选
+          </button>
+          <button type="button" disabled={batchBusy} onClick={exitBatch}>
+            完成
+          </button>
+          {batchMessage && (
+            <p className={batchMessage.kind === 'error' ? 'search-batch-message error' : 'search-batch-message'} role={batchMessage.kind === 'error' ? 'alert' : 'status'}>
+              {batchMessage.text}
+            </p>
+          )}
+        </div>
+      )}
+      {selecting && <p className="batch-selection-hint">点击视频行选择，再点一次取消；选好后点「完成」退出多选。</p>}
       {!partsDialog && notice}
       <div className="video-result-list" ref={resultList}>
         {rendered.rows.map(item => {
@@ -346,13 +462,19 @@ function VideoResultsView({query, active = true, onCollectionOpen}: VideoResults
                     access={access}
                     currentId={current ? item.bvid : undefined}
                     onContextMenu={event => {
-                      if (isMobile) {
+                      if (isMobile && !selecting) {
                         event.preventDefault()
                         void selectResult(item, partCount)
                       }
                     }}
-                    onClick={() => void resultAction(item, 'play')}
+                    onClick={() => (selecting ? toggleResult(item.bvid) : void resultAction(item, 'play'))}
+                    selected={selecting ? selectedBvids.has(item.bvid) : undefined}
                     actions={
+                      selecting ? (
+                        <span className="search-batch-check" aria-hidden="true">
+                          {selectedBvids.has(item.bvid) ? <SquareCheck size={20} /> : <Square size={20} />}
+                        </span>
+                      ) : (
                       <>
                         {!isMobile && (partCount ?? 0) > 1 && (
                           /*
@@ -450,6 +572,7 @@ function VideoResultsView({query, active = true, onCollectionOpen}: VideoResults
                           )}
                         />
                       </>
+                      )
                     }
                   />
                   {!twoColumns && state?.error && (

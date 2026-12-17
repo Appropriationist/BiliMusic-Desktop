@@ -337,7 +337,24 @@ impl DownloadRepository {
         Ok(())
     }
 
+    /// Remove one download record. Kept as the historical "delete the file too"
+    /// entry point for callers and tests that only know this signature.
     pub fn remove(connection: &Connection, id: &str) -> Result<(), RemoveDownloadError> {
+        Self::remove_with_policy(connection, id, true)
+    }
+
+    /// Remove the record, and optionally the app-managed audio file.
+    ///
+    /// The UI offers two policies for completed rows: delete the downloaded
+    /// file, or forget the record while leaving the file in the download
+    /// directory. Failed and missing rows have no usable file, so they are
+    /// always record-only. An in-flight row still blocks both policies: its
+    /// worker owns the target path.
+    pub fn remove_with_policy(
+        connection: &Connection,
+        id: &str,
+        delete_files: bool,
+    ) -> Result<(), RemoveDownloadError> {
         let tx = connection.unchecked_transaction()?;
         let Some((path, status, track_id)) = tx
             .query_row(
@@ -355,7 +372,7 @@ impl DownloadRepository {
         else {
             return Ok(());
         };
-        if status == "failed" {
+        if status == "failed" || status == "missing" {
             tx.execute("DELETE FROM downloads WHERE id=?1", [id])?;
             super::track_cleanup::collect_unreferenced(&tx, &[track_id])?;
             tx.commit()?;
@@ -367,6 +384,12 @@ impl DownloadRepository {
         )?;
         if status != "completed" || busy {
             return Err(RemoveDownloadError::InProgress);
+        }
+        if !delete_files {
+            tx.execute("DELETE FROM downloads WHERE id=?1", [id])?;
+            super::track_cleanup::collect_unreferenced(&tx, &[track_id])?;
+            tx.commit()?;
+            return Ok(());
         }
         let candidates = super::track_cleanup::track_ids(
             &tx,

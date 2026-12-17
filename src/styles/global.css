@@ -515,6 +515,14 @@ button:disabled{cursor:default;opacity:.45}
 }
 
 [data-current-row].located-current-row { animation: locate-current-pulse 850ms ease-out; }
+[data-current-row][data-located] { box-shadow: inset 3px 0 0 var(--cyan); }
+.locate-current-status {
+  position:sticky;left:0;z-index:6;width:max-content;max-width:calc(100% - 16px);
+  margin:4px auto -34px;padding:5px 11px;border-radius:999px;
+  background:var(--panel-raised);border:1px solid var(--line);
+  color:var(--ink);font-size:var(--text-12);line-height:1.4;text-align:center;
+  box-shadow:0 6px 18px rgba(0,0,0,.2);
+}
 @media (prefers-reduced-motion: reduce) {
   [data-current-row].located-current-row { animation:none; }
 }

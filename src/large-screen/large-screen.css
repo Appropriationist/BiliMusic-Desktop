@@ -70,6 +70,13 @@ html[data-layout="large"],html[data-layout="large"] body,html[data-layout="large
 .large-creator .large-card-art { border-radius:50%;aspect-ratio:1;max-width:200px;align-self:center; }
 .large-creator { text-align:center!important; }
 .large-catalog-entry { display:flex;align-items:center;gap:12px;min-width:0;border-bottom:1px solid var(--line); }
+.large-song-versions { display:grid; gap:6px; margin:0 0 24px; }
+.large-song-versions > header { display:flex; align-items:center; min-width:0; }
+.large-song-versions > header > * + * { margin-left:12px; }
+.large-song-versions > header h2 { margin:0; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--text-20); }
+.large-song-versions > header small { color:var(--muted); white-space:nowrap; }
+.large-song-versions .large-catalog-entry > .large-catalog-row { flex:1; min-width:0; }
+.large-song-versions .large-text-button { flex:none; white-space:nowrap; }
 [data-layout="large"] .large-catalog-entry > .large-catalog-row {
   flex:1;flex-direction:row;align-items:center;justify-content:flex-start;
   min-height:76px;padding:8px 10px;text-align:left;border-radius:12px;

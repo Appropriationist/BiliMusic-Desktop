@@ -11,6 +11,7 @@
  */
 import {useEffect, useRef, useState} from 'react'
 import {ListOrdered, Repeat2, Repeat1, Shuffle} from '../../shared/icons'
+import {TouchOptions} from '../../shared/TouchOptions'
 import {usePlayerStore, type RepeatMode} from './playerStore'
 
 type Mode = 'order' | 'all' | 'one' | 'shuffle'
@@ -97,5 +98,35 @@ export function PlaybackModeButton() {
         </div>
       )}
     </div>
+  )
+}
+
+const playbackModeOptions: {value: Mode; label: string}[] = [
+  {value: 'order', label: '顺序播放'},
+  {value: 'all', label: '列表循环'},
+  {value: 'one', label: '单曲循环'},
+  {value: 'shuffle', label: '随机播放'}
+]
+
+/**
+ * The same choices as the dock popover, written for touch settings sheets.
+ *
+ * The phone dock only keeps play and queue visible; without this the mode was
+ * effectively unreachable on a compact phone. The current value is shown on
+ * the row so opening the sheet is never needed just to check the mode.
+ */
+export function PlaybackModeOption() {
+  const shuffled = usePlayerStore(state => state.shuffled)
+  const repeat = usePlayerStore(state => state.repeatMode)
+  const applyMode = usePlayerStore(state => state.setPlaybackMode)
+  const mode = currentMode(shuffled, repeat)
+  return (
+    <TouchOptions
+      icon={<ListOrdered size={17} />}
+      label="播放模式"
+      selected={mode}
+      options={playbackModeOptions}
+      onChange={value => applyMode(value as Mode)}
+    />
   )
 }

@@ -24,7 +24,7 @@ import {CoverBadge} from '../shared/CoverBadge'
 import {loadCollectionMetadata} from './collectionMetadata'
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {useInfiniteQuery, useQuery, useQueryClient} from '@tanstack/react-query'
-import {ArrowLeft, Check, ChevronRight, Folder, Heart, History, Link2, ListChecks, ListShuffle, MoreHorizontal, Palette, Play, RefreshCw, ScanSearch, Search, Square, SquareCheck, UserRound, X} from '../shared/icons'
+import {ArrowLeft, Check, ChevronRight, Folder, Heart, History, Link2, ListChecks, ListShuffle, MoreHorizontal, Palette, Play, Plus, RefreshCw, ScanSearch, Search, Square, SquareCheck, UserRound, X} from '../shared/icons'
 import type {Track} from '../domain/track'
 import {DownloadListButton, type LinkedTrackActions} from './TrackActions'
 import {playlistContext, collectionContext} from './playbackContext'
@@ -40,7 +40,7 @@ import {hydrateSourceTitles} from '../features/player/sourceTitles'
 import {useSeasonCover} from '../shared/useSeasonCover'
 import {useVisibleVideoPages} from '../shared/useVisibleVideoPages'
 import {isVideoSearchInput, type BiliSearchItem} from '../domain/bilibili'
-import {getVideoParts, listPlaylists, listPlaylistTracks, getLinkedFolder, changeLinkedVideo, searchBilibili, commandErrorMessage, reorderPlaylist} from '../services/desktopApi'
+import {getVideoParts, listPlaylists, listPlaylistTracks, getLinkedFolder, changeLinkedVideo, searchBilibili, commandErrorMessage, reorderPlaylist, getSongVersions, searchBilibiliSongs} from '../services/desktopApi'
 import type {Playlist} from '../domain/library'
 import type {LinkedFolder} from '../domain/bilibili'
 import {listCollections, type Collection, type CollectionProgress, type Collections} from '../services/collections'
@@ -66,7 +66,7 @@ import {shufflePlaylistInPlace} from '../features/library/playlistShuffleAction'
 import {ReplacementSearch} from '../features/library/ReplacementDialog'
 import {PlaylistDuplicateReview, usePlaylistDuplicateNotice} from '../features/library/PlaylistDuplicates'
 import {ImportedPlaylistCompletionContent} from '../features/library/ImportedPlaylistCompletion'
-import {isPendingImportTrack} from '../domain/importedPending'
+import {chooseTrackPlaylist} from '../features/library/trackActionStore'
 import {importResolutionFailure} from '../features/player/importResolutionState'
 import {LargeDialog} from './LargeDialog'
 import {LargeLibraryImport} from './LibraryImport'
@@ -77,6 +77,12 @@ import {useSearchHistory} from '../features/search/useSearchHistory'
 import {dismissLargeKeyboard} from './keyboard'
 import {useVideoEntry} from './useVideoEntry'
 import type {ImportedEntry, ImportedEntriesSnapshot} from '../domain/importedEntry'
+import type {CatalogSong, SongVersion} from '../domain/bilibili'
+import {labelTrackWithSong} from '../services/trackIdentity'
+import {pickVersionPart} from '../features/search/versionPart'
+import {chooseDownload} from '../features/downloads/downloadRequest'
+import {downloadSelectionMessage, prepareDownloadSelection} from '../features/downloads/downloadSelection'
+import {isPendingImportTrack} from '../domain/importedPending'
 
 export type LibraryTab = 'playlists' | 'collections' | 'creators'
 export type Route =
@@ -662,6 +668,7 @@ export function LargePlaylist({
           {organizer.error}
         </p>
       )}
+      {organizer.hint}
       {shuffleError && (
         <p className="large-error" role="alert">
           {shuffleError}
@@ -1001,7 +1008,9 @@ type Creator = {mid: number; uname: string; upic: string; fans?: number}
 type Catalog = {page: number; data: {numResults?: number; result?: Creator[]; page?: {count: number}; list?: {vlist: Parameters<typeof creatorVideoRow>[0][]}; items_lists?: {page?: {total: number}; seasons_list?: {meta: {season_id: number; name: string; cover: string; total: number}}[]}}}
 const catalog = (action: string, mid: number | undefined, page: number, keyword = '', order?: CreatorVideoOrder) => getCreatorCatalog<Catalog>(action, mid, page, keyword, order)
 
-export function LargeSearch({query, setQuery, navigate, kind, setKind, onBack}: {readonly kind: 'video' | 'creator'; readonly setKind: (kind: 'video' | 'creator') => void; readonly query: string; readonly setQuery: (q: string) => void; readonly navigate: Navigate; readonly onBack: () => void}) {
+export type LargeSearchKind = 'song' | 'video' | 'creator'
+
+export function LargeSearch({query, setQuery, navigate, kind, setKind, onBack}: {readonly kind: LargeSearchKind; readonly setKind: (kind: LargeSearchKind) => void; readonly query: string; readonly setQuery: (q: string) => void; readonly navigate: Navigate; readonly onBack: () => void}) {
   const [input, setInput] = useState(query)
   const inputRef = useRef<HTMLInputElement>(null)
   const videoTab = useRef<HTMLButtonElement>(null)
@@ -1012,10 +1021,101 @@ export function LargeSearch({query, setQuery, navigate, kind, setKind, onBack}: 
   const results = useInfiniteQuery({
     queryKey: accountQueryKey('large-search', kind, query),
     initialPageParam: 1,
-    enabled: Boolean(query),
+    enabled: Boolean(query) && kind !== 'song',
     queryFn: async ({pageParam}) => (kind === 'video' ? {videos: await searchBilibili(query, pageParam), creators: undefined} : {videos: undefined, creators: await catalog('search', undefined, pageParam, query)}),
     getNextPageParam: last => (last.videos ? (last.videos.page * last.videos.pageSize < last.videos.total ? last.videos.page + 1 : undefined) : last.creators && last.creators.page * 20 < (last.creators.data.numResults || 0) ? last.creators.page + 1 : undefined)
   })
+  const songs = useInfiniteQuery({
+    queryKey: accountQueryKey('large-song-search', query),
+    initialPageParam: 0,
+    enabled: Boolean(query) && kind === 'song',
+    queryFn: ({pageParam}) => searchBilibiliSongs(query, pageParam),
+    getNextPageParam: last => (last.hasMore ? last.nextOffset : undefined)
+  })
+  const catalogSongs = [...new Map(songs.data?.pages.flatMap(page => page.songs).map(song => [song.id, song] as const) || []).values()]
+  const [songOpen, setSongOpen] = useState<CatalogSong>()
+  const [songVersions, setSongVersions] = useState<{song: CatalogSong; versions: SongVersion[]}[]>()
+  const [songBusy, setSongBusy] = useState('')
+  const [songAdding, setSongAdding] = useState<Track[]>([])
+  const songChoice = songOpen ? songVersions?.find(item => item.song.id === songOpen.id) : undefined
+  const openSong = async (song: CatalogSong) => {
+    setSongOpen(song)
+    if (songVersions?.some(item => item.song.id === song.id)) return
+    setSongBusy(song.id)
+    try {
+      const found = await getSongVersions(song)
+      if (found.group) {
+        const versions = found.group.versions
+        setSongVersions(previous => [...(previous || []).filter(item => item.song.id !== song.id), {song, versions}])
+      }
+    } catch {
+      /* the version page reports its own empty state */
+    } finally {
+      setSongBusy(previous => (previous === song.id ? '' : previous))
+    }
+  }
+  const playSong = async (song: CatalogSong, version: SongVersion) => {
+    if (songBusy) return
+    setSongBusy(version.bvid)
+    try {
+      const detail = await getVideoParts(version.bvid)
+      const part = pickVersionPart(detail, song)
+      if (!part) return
+      const track = labelTrackWithSong(toTrack(detail, part), song)
+      await usePlayerStore.getState().playFromList([track], track.id, {kind: 'video', title: song.name || version.title, collectionRef: version.bvid})
+    } catch (error) {
+      setActionMessage(commandErrorMessage(error))
+    } finally {
+      setSongBusy('')
+    }
+  }
+  const addSong = async (song: CatalogSong, version: SongVersion) => {
+    if (songBusy) return
+    setSongBusy(version.bvid)
+    try {
+      const detail = await getVideoParts(version.bvid)
+      const part = pickVersionPart(detail, song)
+      if (part) setSongAdding([labelTrackWithSong(toTrack(detail, part), song)])
+    } catch (error) {
+      setActionMessage(commandErrorMessage(error))
+    } finally {
+      setSongBusy('')
+    }
+  }
+  const [actionMessage, setActionMessage] = useState('')
+  const [selecting, setSelecting] = useState(false)
+  const [selectedSongIds, setSelectedSongIds] = useState<Set<string>>(() => new Set())
+  const [selectedVideoIds, setSelectedVideoIds] = useState<Set<string>>(() => new Set())
+  const [batchBusy, setBatchBusy] = useState(false)
+  const batchRequest = useRef(0)
+  const batchAlive = useRef(true)
+  useEffect(() => {
+    batchAlive.current = true
+    return () => {
+      batchAlive.current = false
+      batchRequest.current++
+    }
+  }, [])
+  useEffect(() => {
+    setSelecting(false)
+    setSelectedSongIds(new Set())
+    setSelectedVideoIds(new Set())
+    setBatchBusy(false)
+    setActionMessage('')
+  }, [query, kind])
+  const toggleSelected = (setter: typeof setSelectedSongIds, id: string) =>
+    setter(previous => {
+      const next = new Set(previous)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const exitBatch = () => {
+    setSelecting(false)
+    setSelectedSongIds(new Set())
+    setSelectedVideoIds(new Set())
+    setBatchBusy(false)
+  }
   useLayoutEffect(() => {
     setInput(query)
     if (!query || !focusResults.current) return
@@ -1037,6 +1137,75 @@ export function LargeSearch({query, setQuery, navigate, kind, setKind, onBack}: 
     focusResults.current = true
     setKind('video')
     submit(keyword)
+  }
+  const resolveSelectedSongs = async (songs: CatalogSong[], current: () => boolean) => {
+    const tracks: Track[] = []
+    let failed = 0
+    for (const song of songs) {
+      if (!current()) break
+      try {
+        const found = await getSongVersions(song)
+        const version = found.group?.versions[found.group.best]
+        if (!version) {
+          failed++
+          continue
+        }
+        const detail = await getVideoParts(version.bvid)
+        const part = pickVersionPart(detail, song)
+        if (!part) {
+          failed++
+          continue
+        }
+        tracks.push(labelTrackWithSong(toTrack(detail, part), song))
+      } catch {
+        failed++
+      }
+    }
+    return {tracks, failed}
+  }
+  const runBatch = async (action: 'next' | 'playlist' | 'download') => {
+    if (batchBusy) return
+    const selectedSongs = catalogSongs.filter(song => selectedSongIds.has(song.id))
+    const selectedVideos = [...new Map((results.data?.pages.flatMap(page => page.videos?.items || []) || []).filter(video => selectedVideoIds.has(video.bvid)).map(video => [video.bvid, video] as const)).values()]
+    if (!selectedSongs.length && !selectedVideos.length) return
+    const request = ++batchRequest.current
+    const current = () => batchAlive.current && batchRequest.current === request && accountEpoch() === accountEpoch()
+    setBatchBusy(true)
+    setActionMessage('')
+    try {
+      const songs = await resolveSelectedSongs(selectedSongs, current)
+      const videos = await Promise.all(
+        selectedVideos.map(async video => {
+          const detail = await getVideoParts(video.bvid)
+          return {detail, tracks: detail.parts.map(part => toTrack(detail, part))}
+        })
+      )
+      if (!current()) return
+      const videoTracks = videos.flatMap(item => item.tracks)
+      const tracks = [...songs.tracks, ...videoTracks]
+      const failed = songs.failed
+      if (!tracks.length) {
+        setActionMessage('所选内容没有可播放的分 P')
+        return
+      }
+      if (action === 'playlist') {
+        if (videoTracks.length) setSongAdding(videoTracks)
+        else chooseTrackPlaylist(tracks)
+      } else if (action === 'next') {
+        usePlayerStore.getState().playNext(tracks)
+        setActionMessage(failed ? `${failed} 首未解析，其余 ${tracks.length} 首已设为下一首播放` : `已将 ${tracks.length} 首设为下一首播放`)
+      } else {
+        const result = await prepareDownloadSelection(tracks, undefined, current)
+        if (!result || !current()) return
+        if (result.tracks.length) chooseDownload(result.tracks)
+        const message = downloadSelectionMessage(result.failed + failed, result.tracks.length)
+        if (message) setActionMessage(message)
+      }
+    } catch (cause) {
+      if (current()) setActionMessage(commandErrorMessage(cause))
+    } finally {
+      if (current()) setBatchBusy(false)
+    }
   }
   return (
     <>
@@ -1066,23 +1235,158 @@ export function LargeSearch({query, setQuery, navigate, kind, setKind, onBack}: 
       {showExplore && <ExploreLanding history={history} onClearHistory={clearHistory} clearingHistory={clearingHistory} onSearch={exploreSearch} />}
       {!showExplore && (
         <div className="large-tabs" role="tablist" aria-label="搜索类型">
-          {(['video', 'creator'] as const).map((tab, index) => (
+          {(['song', 'video', 'creator'] as const).map((tab, index) => (
             <button ref={tab === 'video' ? videoTab : undefined} type="button" role="tab" aria-selected={kind === tab} key={tab} onClick={() => setKind(tab)}>
-              {['视频', 'UP主'][index]}
+              {['歌曲', '视频', 'UP主'][index]}
             </button>
           ))}
         </div>
       )}
       {!showExplore && !query && <SearchHistoryStrip history={history} onClear={clearHistory} clearing={clearingHistory} onSearch={exploreSearch} />}
-      {query && (
+      {query && kind === 'song' && (
+        <>
+          <Failure error={songs.error} retry={() => void songs.refetch()} />
+          {actionMessage && <p className="large-error" role="alert">{actionMessage}</p>}
+          {songOpen && (
+            <section className="large-song-versions" aria-label={`${songOpen.name} 的版本`}>
+              <header>
+                <button type="button" className="large-text-button" onClick={() => setSongOpen(undefined)}>
+                  <ArrowLeft size={18} /> 返回歌曲列表
+                </button>
+                <h2>{songOpen.name}</h2>
+                <small>{songOpen.artist}</small>
+              </header>
+              {songBusy === songOpen.id ? (
+                <p role="status">正在查找 B 站的上传…</p>
+              ) : songChoice?.versions.length ? (
+                songChoice.versions.map((version, index) => (
+                  <div className="large-catalog-entry" key={version.bvid}>
+                    <Card
+                      row
+                      id={`song-version-${version.bvid}`}
+                      title={version.title}
+                      subtitle={`${version.kindLabel} · ${version.uploaderName}${version.durationSeconds > 0 ? ` · ${formatDuration(version.durationSeconds)}` : ''}`}
+                      cover={version.coverUrl}
+                      pending={songBusy === version.bvid}
+                      onClick={() => void playSong(songOpen, version)}
+                    />
+                    <button type="button" className="large-text-button" aria-label={`收藏 ${version.title}`} disabled={songBusy === version.bvid} onClick={() => void addSong(songOpen, version)}>
+                      <Plus size={20} />
+                      收藏
+                    </button>
+                  </div>
+                ))
+              ) : (
+                <Empty>B 站还没有这首歌的上传</Empty>
+              )}
+            </section>
+          )}
+          {!songOpen && (
+            <>
+              {catalogSongs.length > 0 && (
+                <div className="large-toolbar large-search-batch-toolbar" role="group" aria-label="歌曲搜索结果操作">
+                  <button type="button" aria-pressed={selecting} onClick={() => (selecting ? exitBatch() : setSelecting(true))}>
+                    <ListChecks size={20} />
+                    {selecting ? '完成多选' : '多选'}
+                  </button>
+                  {selecting && (
+                    <>
+                      <button type="button" disabled={batchBusy} onClick={() => setSelectedSongIds(selectedSongIds.size === catalogSongs.length ? new Set() : new Set(catalogSongs.map(song => song.id)))}>
+                        {selectedSongIds.size === catalogSongs.length ? '取消全选' : '全选'}
+                      </button>
+                      <span className="large-muted" role="status">已选 {selectedSongIds.size} 首</span>
+                      <button type="button" disabled={batchBusy || !selectedSongIds.size} onClick={() => void runBatch('next')}>
+                        下一首播放
+                      </button>
+                      <button type="button" disabled={batchBusy || !selectedSongIds.size} onClick={() => void runBatch('playlist')}>
+                        加入歌单
+                      </button>
+                      <button type="button" disabled={batchBusy || !selectedSongIds.size} onClick={() => void runBatch('download')}>
+                        下载所选
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+              <div className="large-grid large-search-results">
+                {catalogSongs.map(song => (
+                  <Card
+                    key={song.id}
+                    id={`song-${song.id}`}
+                    title={song.name}
+                    subtitle={`${song.artist}${song.album ? ` · ${song.album}` : ''}`}
+                    cover={song.coverUrl || undefined}
+                    checked={selecting ? selectedSongIds.has(song.id) : undefined}
+                    pending={songBusy === song.id}
+                    onClick={() => (selecting ? toggleSelected(setSelectedSongIds, song.id) : void openSong(song))}
+                  />
+                ))}
+              </div>
+              <NextPage query={songs} />
+              {songs.isSuccess && !catalogSongs.length && <Empty>曲库中没有找到相关歌曲</Empty>}
+            </>
+          )}
+          {songAdding.length > 0 && (
+            <PlaylistPicker
+              selection={{items: songAdding.map(track => ({kind: 'video', bvid: track.source.bvid, title: track.title}))}}
+              onClose={() => setSongAdding([])}
+              renderDialog={(body, close) => (
+                <LargeDialog title="收藏到歌单" onClose={close}>
+                  {body}
+                </LargeDialog>
+              )}
+            />
+          )}
+        </>
+      )}
+      {query && kind !== 'song' && (
         <>
           <Failure error={results.error} retry={() => void results.refetch()} />
           <Failure error={opener.error} />
+          {kind === 'video' && (results.data?.pages.flatMap(page => page.videos?.items || []).length ?? 0) > 0 && (
+            <div className="large-toolbar large-search-batch-toolbar" role="group" aria-label="视频搜索结果操作">
+              <button type="button" aria-pressed={selecting} onClick={() => (selecting ? exitBatch() : setSelecting(true))}>
+                <ListChecks size={20} />
+                {selecting ? '完成多选' : '多选'}
+              </button>
+              {selecting && (
+                <>
+                  <button
+                    type="button"
+                    disabled={batchBusy}
+                    onClick={() => {
+                      const ids = [...new Set(results.data?.pages.flatMap(page => page.videos?.items.map(item => item.bvid) || []) || [])]
+                      setSelectedVideoIds(selectedVideoIds.size === ids.length ? new Set() : new Set(ids))
+                    }}
+                  >
+                    {selectedVideoIds.size && selectedVideoIds.size === new Set(results.data?.pages.flatMap(page => page.videos?.items.map(item => item.bvid) || [])).size ? '取消全选' : '全选'}
+                  </button>
+                  <span className="large-muted" role="status">已选 {selectedVideoIds.size} 个视频</span>
+                  <button type="button" disabled={batchBusy || !selectedVideoIds.size} onClick={() => void runBatch('next')}>
+                    下一首播放
+                  </button>
+                  <button type="button" disabled={batchBusy || !selectedVideoIds.size} onClick={() => void runBatch('playlist')}>
+                    加入歌单
+                  </button>
+                  <button type="button" disabled={batchBusy || !selectedVideoIds.size} onClick={() => void runBatch('download')}>
+                    下载所选
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           <div className="large-grid large-search-results">
             {results.data?.pages
               .flatMap(page => page.videos?.items || [])
               .map(video => (
-                <LargeVideoCard key={video.bvid} video={video} opener={opener} focusPrefix="search" />
+                <LargeVideoCard
+                  key={video.bvid}
+                  video={video}
+                  opener={opener}
+                  focusPrefix="search"
+                  checked={kind === 'video' && selecting ? selectedVideoIds.has(video.bvid) : undefined}
+                  onClick={() => (selecting && kind === 'video' ? toggleSelected(setSelectedVideoIds, video.bvid) : void opener.open({...video, title: video.title.replace(/<[^<>]*>/g, ''), folderId: ''}))}
+                />
               ))}
             {results.data?.pages
               .flatMap(page => page.creators?.data.result || [])
@@ -1098,9 +1402,32 @@ export function LargeSearch({query, setQuery, navigate, kind, setKind, onBack}: 
   )
 }
 
-export function LargeVideoCard({video, opener, focusPrefix}: {readonly video: BiliSearchItem; readonly opener: ReturnType<typeof useVideoEntry>; readonly focusPrefix: string}) {
+export function LargeVideoCard({
+  video,
+  opener,
+  focusPrefix,
+  checked,
+  onClick
+}: {
+  readonly video: BiliSearchItem
+  readonly opener: ReturnType<typeof useVideoEntry>
+  readonly focusPrefix: string
+  readonly checked?: boolean
+  readonly onClick?: () => void
+}) {
   const title = video.title.replace(/<[^<>]*>/g, '')
-  return <Card id={`${focusPrefix}-${video.bvid}`} videoBvid={video.bvid} title={title} subtitle={`${video.uploaderName} · ${formatDuration(video.durationSeconds)}`} cover={video.coverUrl} pending={opener.pending === video.bvid} onClick={() => void opener.open({...video, title, folderId: ''})} />
+  return (
+    <Card
+      id={`${focusPrefix}-${video.bvid}`}
+      videoBvid={video.bvid}
+      title={title}
+      subtitle={`${video.uploaderName} · ${formatDuration(video.durationSeconds)}`}
+      cover={video.coverUrl}
+      pending={opener.pending === video.bvid}
+      checked={checked}
+      onClick={onClick ?? (() => void opener.open({...video, title, folderId: ''}))}
+    />
+  )
 }
 
 export function LargeCreator({route, navigate, replace}: {readonly route: Extract<Route, {kind: 'creator'}>; readonly navigate: Navigate; readonly replace: Navigate}) {

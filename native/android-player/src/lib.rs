@@ -148,6 +148,25 @@ pub async fn download_destination<R: Runtime>(
         .map_err(|e| e.to_string())
 }
 
+/// Open the system Downloads view (or the folder the user chose in Download
+/// settings) in a file manager. Android has no xdg-open; the Rust command used
+/// to fall into the desktop Unix branch and always failed there.
+#[cfg(target_os = "android")]
+pub async fn reveal_downloads<R: Runtime>(app: &tauri::AppHandle<R>) -> Result<(), String> {
+    app.state::<Credentials<R>>()
+        .0
+        .run_mobile_plugin_async::<()>("reveal_downloads", serde_json::json!({}))
+        .await
+        .map_err(|e| {
+            let message = e.to_string();
+            if message.trim().is_empty() {
+                "无法打开系统下载页面，请从文件管理器查看".into()
+            } else {
+                message
+            }
+        })
+}
+
 #[cfg(target_os = "android")]
 pub async fn save_download<R: Runtime>(
     app: &tauri::AppHandle<R>,

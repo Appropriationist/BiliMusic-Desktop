@@ -186,6 +186,57 @@
 .song-list-play:disabled { opacity: .32; cursor: default; }
 .song-list-play:hover:not(:disabled) { background: color-mix(in srgb, var(--cyan) 86%, var(--ink)); }
 
+/* ---- Search result multi-select ----
+   The same gesture as the library: tapping the whole row toggles the tick, and
+   the action bar stays with the results instead of hiding in a context menu. */
+.song-list-select-toggle {
+  display: inline-flex; align-items: center; margin-left: auto;
+  padding: 6px 11px; color: var(--ink); background: var(--panel-raised);
+  border: 1px solid var(--line); border-radius: 8px; font-size: var(--text-11-5);
+  white-space: nowrap; cursor: pointer;
+}
+.song-list-select-toggle[aria-pressed="true"] { color: var(--cyan); border-color: var(--cyan); background: var(--panel-raised); }
+.song-list-bar { flex-wrap: wrap; }
+.song-list-selection {
+  display: flex; flex-wrap: wrap; align-items: center;
+  padding: 8px 10px; margin: 0 0 6px; background: var(--panel-raised);
+  border: 1px solid var(--line); border-radius: 10px;
+}
+.song-list-selection > button {
+  display: inline-flex; align-items: center; min-height: 36px;
+  padding: 6px 10px; color: var(--ink); background: transparent; border: 0;
+  border-radius: 8px; font-size: var(--text-11-5); white-space: nowrap; cursor: pointer;
+}
+.song-list-selection > button:hover:not(:disabled) { background: var(--line); }
+.song-list-selection > button > svg { margin-right: 5px; }
+.song-list-selection > button:disabled { opacity: .45; cursor: default; }
+.song-list-selection > span { color: var(--muted); font-size: var(--text-12); margin-left: 2px; margin-right: 4px; }
+.song-selection-message { flex: 1 0 100%; margin: 0; padding: 2px 4px; color: var(--cyan); font-size: var(--text-11-5); }
+.song-selection-message.error { color: var(--coral); }
+.song-selection-hint { padding-bottom: 4px; }
+.song-list-row.selecting { grid-template-columns: minmax(0, 1fr); padding: 0; }
+.song-list-row.selecting .song-list-main { grid-template-columns: 22px 24px 46px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) 62px 24px; }
+.song-list-row.selecting:hover { background: transparent; }
+.song-list-row.selecting .song-list-main { border-radius: 10px; cursor: pointer; }
+.song-list-row.selecting:hover .song-list-main { background: var(--panel-raised); }
+.song-list-row.selecting[data-selected] { background: var(--playing-row-surface); box-shadow: inset 3px 0 0 var(--cyan); }
+.song-list-row.selecting[data-selected] .song-list-main { background: transparent; }
+.song-list-row.selecting .song-list-title strong { color: var(--ink); }
+.song-list-check { display: grid; place-items: center; color: var(--muted); }
+.song-list-row.selecting[data-selected] .song-list-check { color: var(--cyan); }
+.song-list-row.selecting .song-list-go { display: none; }
+@media (max-width: 620px) {
+  .song-list-row.selecting .song-list-main { grid-template-columns: 22px 42px minmax(0, 1fr) 18px; gap: 8px; padding: 8px; }
+  .song-list-row.selecting .song-list-main > .song-list-artist { grid-column: 3; }
+  .song-list-row.selecting .song-list-main > .song-list-duration,
+  .song-list-row.selecting .song-list-main > .song-list-go { display: none; }
+  .song-list-selection > button { min-height: 40px; }
+  .song-list-select-toggle { min-height: 40px; }
+}
+@media (max-width: 860px) and (min-width: 621px) {
+  .song-list-row.selecting .song-list-main { grid-template-columns: 22px 20px 42px minmax(0, 1fr) minmax(0, 1fr) 56px 20px; }
+}
+
 /* ---- Version page ---- */
 .song-versions-page { display: grid; gap: 6px; padding-top: 8px; }
 .song-versions-back { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 5px 9px 5px 6px; color: var(--muted); background: transparent; border: 0; border-radius: 7px; font-size: var(--text-11-5); cursor: pointer; }

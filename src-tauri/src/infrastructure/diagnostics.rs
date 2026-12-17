@@ -336,6 +336,7 @@ fn safe_code(value: &str) -> bool {
             | "plugin_limit_exceeded"
             | "plugin_failed"
             | "plugin_busy"
+            | "tray_unavailable"
     ) {
         return true;
     }
@@ -1113,5 +1114,20 @@ mod tests {
             .unwrap();
         assert_eq!(restored.len(), 1);
         assert_eq!(restored[0].event.code.as_deref(), Some("track_missing"));
+    }
+
+    #[test]
+    fn tray_failure_is_an_allowed_startup_detail_without_failing_the_boot() {
+        let mut input = Input::new(
+            &operation(),
+            Area::Startup,
+            Step::NativeReady,
+            Outcome::Failed,
+        );
+        input.code = Some("tray_unavailable".into());
+        let sanitized = input.sanitized().expect("tray detail is recorded");
+        assert_eq!(sanitized.code.as_deref(), Some("tray_unavailable"));
+        assert_eq!(sanitized.step, Step::NativeReady);
+        assert_eq!(sanitized.outcome, Outcome::Failed);
     }
 }

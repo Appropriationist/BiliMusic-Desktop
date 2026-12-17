@@ -347,6 +347,34 @@ export function TrackActionsHost() {
                 从当前歌单移除
               </button>
             )}
+            {menu.playlistId === FAVORITES_PLAYLIST_ID && (
+              <button
+                role="menuitem"
+                className="danger"
+                onClick={() => {
+                  closeMenu()
+                  setRemoval({playlistId: FAVORITES_PLAYLIST_ID, track: menu.track})
+                }}
+              >
+                <Trash2 size={15} />
+                从我喜欢移除
+              </button>
+            )}
+            {menu.removeTrack && (
+              <button
+                role="menuitem"
+                className="danger"
+                disabled={Boolean(menu.removeTrack?.unavailable)}
+                onClick={() => {
+                  const remove = menu.removeTrack
+                  closeMenu()
+                  remove?.run()
+                }}
+              >
+                <Trash2 size={15} />
+                {menu.removeTrack.label}
+              </button>
+            )}
               </>
             )}
           </div>
@@ -359,10 +387,13 @@ export function TrackActionsHost() {
           onClose={() => setRemoval(undefined)}
           onConfirm={async current => {
             await removeTrackFromPlaylist(removal.playlistId, removal.track.id)
+            if (removal.playlistId === FAVORITES_PLAYLIST_ID) usePlayerStore.getState().updateTrack({...removal.track, liked: false})
             if (current()) refresh()
           }}
         >
-          从当前歌单移除「{removal.track.displayTitle || removal.track.title}」？歌曲仍会保留在其他歌单和音乐库中。
+          {removal.playlistId === FAVORITES_PLAYLIST_ID
+            ? `不再喜欢「${removal.track.displayTitle || removal.track.title}」？它会从「我喜欢」中移除，已下载的文件不受影响。`
+            : `从当前歌单移除「${removal.track.displayTitle || removal.track.title}」？已下载的文件不受影响。`}
         </ConfirmRemovalDialog>
       )}
       <DownloadDialogHost />

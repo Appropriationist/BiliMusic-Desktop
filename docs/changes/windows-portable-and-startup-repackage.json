@@ -1,0 +1,6 @@
+{
+  "kind": "fixed",
+  "platforms": ["windows"],
+  "summary": "重新打包 Windows 安装包与便携版：便携 ZIP 保留单一目录且不再附带无关 DLL，缺少 WebView2 或启动异常时显示提示。",
+  "detail": "Windows 便携 ZIP 改为带顶层目录的正常结构，只包含可执行文件、README 和 LICENSE，移除对 bilimusic_lib.dll 与 WebView2Loader.dll 的复制；打包脚本同时更新单文件便携版。启动阶段托盘初始化失败改为非致命并记录 tray_unavailable；主线程 panic 通过 MessageBoxW 显示错误并写入 %APPDATA%\\app.vidless.desktop\\startup-error.log，避免无控制台的 release 程序静默退出。新增 MSI 安装包作为不依赖 NSIS 临时目录检查的替代安装方式。Windows 构建号从 1 增加到 2，更新清单已指向新安装包的尺寸与 SHA-256。"
+}

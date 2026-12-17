@@ -340,7 +340,7 @@ export function LargePlayer({
             </ThemeControlIcon>
             <span>队列</span>
           </button>
-          {current.importedEntry?.trackId === current.id && (
+          {current.source.provider === 'bilibili' && (
             <button aria-label="更换视频" onClick={() => setReplacingVideo(current)}>
               <RefreshCw />
               <span>更换视频</span>

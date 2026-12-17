@@ -84,6 +84,8 @@ test('the locate control is present only for a row in the visible list', t => {
   assert.equal(LocateCurrentButton({playingIndex: -1, onLocate}), null)
   const button = LocateCurrentButton({playingIndex: 0, onLocate})
   assert.equal(button.props['aria-label'], '定位当前播放')
+  assert.equal(button.props.children[1].type, 'span')
+  assert.equal(button.props.children[1].props.children, '定位当前')
   button.props.onClick({type: 'click'})
   button.props.onClick({type: 'click'})
   assert.deepEqual(

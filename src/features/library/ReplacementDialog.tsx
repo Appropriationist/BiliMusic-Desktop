@@ -27,7 +27,14 @@ export type ReplacementProps = {entry: ImportedEntry; session: string; currentTr
 
 type PlaylistReplacementProps = {playlistId: string; currentTrack: Track; onSaved: (track: Track) => void; onClose: () => void}
 
-export function ReplacementDialog(props: ReplacementProps | PlaylistReplacementProps) {
+/**
+ * A song played from search, a version list or an imported pending row may
+ * have no editable playlist to write back to. The dialog still lets the user
+ * pick another version for this playback; it is explicitly not persisted.
+ */
+export type SessionReplacementProps = {sessionOnly: true; currentTrack: Track; onSaved: (track: Track) => void; onClose: () => void}
+
+export function ReplacementDialog(props: ReplacementProps | PlaylistReplacementProps | SessionReplacementProps) {
   return (
     <CollectionDialog title="更换视频" mobileSheet className="import-match-dialog replacement-dialog" onClose={props.onClose}>
       <ReplacementSearch {...props} />
@@ -37,10 +44,10 @@ export function ReplacementDialog(props: ReplacementProps | PlaylistReplacementP
 
 /** Shared content: desktop dialog, mobile sheet and remote-friendly large dialog
  * use exactly the same search/selection flow. Only the outer window differs. */
-export function ReplacementSearch(props: ReplacementProps | PlaylistReplacementProps) {
+export function ReplacementSearch(props: ReplacementProps | PlaylistReplacementProps | SessionReplacementProps) {
   const {currentTrack, onClose} = props
-  const entry = 'playlistId' in props ? undefined : props.entry
-  const session = 'playlistId' in props ? undefined : props.session
+  const entry = 'entry' in props ? props.entry : undefined
+  const session = 'session' in props ? props.session : undefined
   const identity = entry?.entryId ?? currentTrack!.id
   const song = entry?.song ?? {title: playlistTrackTitle(currentTrack!), artists: [currentTrack!.artist || ''].filter(Boolean), durationSeconds: currentTrack!.durationSeconds, coverUrl: currentTrack!.coverUrl}
   const [duplicate, setDuplicate] = useState<ImportChoice>()
@@ -138,7 +145,17 @@ export function ReplacementSearch(props: ReplacementProps | PlaylistReplacementP
       intent = playbackIntent()
     const current = () => mounted.current && epoch === accountEpoch() && ticket === request.current && entryIdentity.current === targetId
     try {
-      if ('playlistId' in props) {
+      if ('sessionOnly' in props) {
+        /*
+          No playlist owns this row (for example a search result or a version
+          list). Update the live queue/current slot only; the next saved copy
+          keeps its own binding.
+        */
+        if (current()) {
+          refreshPlaylistPlayback(props.currentTrack, choice.track, intent)
+          props.onSaved(choice.track)
+        }
+      } else if ('playlistId' in props) {
         const saved = await replacePlaylistVideo(props.playlistId, props.currentTrack.id, choice.track, keepExisting)
         if (current()) {
           if (saved) {
@@ -274,6 +291,11 @@ export function ReplacementSearch(props: ReplacementProps | PlaylistReplacementP
       {notice && (
         <p className="import-match-notice" role="status">
           {notice}
+        </p>
+      )}
+      {'sessionOnly' in props && (
+        <p className="import-match-notice" role="note">
+          仅本次播放：更换不会写入歌单或「我喜欢」，下次从列表播放仍使用原视频。
         </p>
       )}
       {duplicate && (

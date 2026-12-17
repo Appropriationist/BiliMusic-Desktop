@@ -32,7 +32,7 @@ export const FAVORITES_PLAYLIST: Playlist = {id: FAVORITES_PLAYLIST_ID, name: 'æ
 
 export const inDesktopShell = isTauri()
 const scopedCommands = new Set(
-  'library_save_track library_update_metadata library_toggle_favorite library_history_presence library_remove_history lyrics_save lyrics_clear lyrics_save_with_metadata lyric_match_version lyrics_set_bias playlist_create playlist_add_track playlist_add_tracks playlist_remove_track playlist_remove_tracks playlist_delete playlist_rename playlist_reorder playlist_replace_video bili_linked_create bili_linked_folder bili_linked_refresh bili_linked_change bili_linked_remove_selected bili_linked_unlink search_history_clear download_remove_many download_track'.split(
+  'library_save_track library_remove_saved library_update_metadata library_toggle_favorite library_history_presence library_remove_history lyrics_save lyrics_clear lyrics_save_with_metadata lyric_match_version lyrics_set_bias playlist_create playlist_add_track playlist_add_tracks playlist_remove_track playlist_remove_tracks playlist_delete playlist_rename playlist_reorder playlist_replace_video playlist_replace_targets bili_linked_create bili_linked_folder bili_linked_refresh bili_linked_change bili_linked_remove_selected bili_linked_unlink search_history_clear download_remove_many download_track'.split(
     ' '
   )
 )
@@ -226,6 +226,9 @@ export async function clearSearchHistory(): Promise<void> {
 }
 
 export const toggleStoredFavorite = (trackId: string) => write<boolean>('library_toggle_favorite', {trackId})
+
+/** Remove songs from the saved-library view without deleting downloads or history. */
+export const removeSavedTracks = (trackIds: string[]) => write<number>('library_remove_saved', {trackIds})
 export async function updateStoredMetadata(trackId: string, patch: MetadataPatch): Promise<Track> {
   return fromStoredTrack(await write<StoredTrack>('library_update_metadata', {trackId, patch}))
 }
@@ -419,6 +422,11 @@ export async function replacePlaylistVideo(playlistId: string, previous: string,
   if (saved) window.dispatchEvent(new Event('bilimusic-data-changed'))
   return saved
 }
+/** Editable playlists containing this track; used when replacing the playing video. */
+export function listReplaceTargets(trackId: string): Promise<Playlist[]> {
+  if (!inDesktopShell) return Promise.resolve([])
+  return scopedInvoke<Playlist[]>('playlist_replace_targets', {trackId})
+}
 export const deletePlaylist = (playlistId: string) => write<void>('playlist_delete', {playlistId})
 export const renamePlaylist = (playlistId: string, name: string) => write<void>('playlist_rename', {playlistId, name})
 export async function searchMetadataCatalog(title: string, artist: string, source: CatalogSource = 'auto', context?: {uploaderName?: string}): Promise<CatalogCandidate[]> {
@@ -445,8 +453,14 @@ export async function listOfflinePlayableTracks(): Promise<Track[]> {
   const tracks = await invoke<StoredTrack[]>('offline_playable_tracks')
   return epoch === accountEpoch() ? tracks.map(fromStoredTrack) : []
 }
-export async function removeDownloads(downloadIds: string[]): Promise<{failed: {id: string; message: string}[]}> {
-  const result = await scopedInvoke<{failed: {id: string; message: string}[]}>('download_remove_many', {downloadIds})
+/**
+ * `deleteFiles: false` removes the download records only; the app's internal
+ * copies stay on disk and still take space. Records are what offline playback
+ * consults, so either choice removes the song from the offline list. Omitting
+ * the option keeps the historical behaviour (delete the app copy too).
+ */
+export async function removeDownloads(downloadIds: string[], options?: {deleteFiles?: boolean}): Promise<{failed: {id: string; message: string}[]}> {
+  const result = await scopedInvoke<{failed: {id: string; message: string}[]}>('download_remove_many', {downloadIds, deleteFiles: options?.deleteFiles})
   if (result.failed.length < downloadIds.length) window.dispatchEvent(new Event('bilimusic-offline-files-changed'))
   return result
 }

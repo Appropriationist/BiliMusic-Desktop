@@ -44,10 +44,15 @@ pub async fn download_remove_many(
     database: State<'_, Database>,
     download_ids: Vec<String>,
     expected_account_session: String,
+    delete_files: Option<bool>,
 ) -> Result<DownloadRemovalResult, CommandError> {
     let connection = database.0.lock().map_err(CommandError::database)?;
     super::account::check_account_session(&connection, &expected_account_session)?;
-    let result = remove_downloads(&connection, download_ids);
+    let result = remove_downloads_with_policy(
+        &connection,
+        download_ids,
+        delete_files.unwrap_or(true),
+    );
     let _ = crate::infrastructure::offline_subtitles::prune(
         &connection,
         proxy.cache().ok().map(|cache| cache.as_ref()),
@@ -56,12 +61,21 @@ pub async fn download_remove_many(
 }
 
 fn remove_downloads(connection: &rusqlite::Connection, ids: Vec<String>) -> DownloadRemovalResult {
+    remove_downloads_with_policy(connection, ids, true)
+}
+
+fn remove_downloads_with_policy(
+    connection: &rusqlite::Connection,
+    ids: Vec<String>,
+    delete_files: bool,
+) -> DownloadRemovalResult {
     let mut seen = std::collections::HashSet::new();
     let failed = ids
         .into_iter()
         .filter(|id| seen.insert(id.clone()))
         .filter_map(|id| {
-            let message = match DownloadRepository::remove(connection, &id).err()? {
+            let message =
+                match DownloadRepository::remove_with_policy(connection, &id, delete_files).err()? {
                 RemoveDownloadError::Database(error) => error.to_string(),
                 RemoveDownloadError::InProgress => "文件正在下载，请完成后再删除".into(),
                 RemoveDownloadError::FileUnavailable => {
@@ -168,7 +182,25 @@ pub struct DownloadTrackRequest {
 /// same promise. The path is checked first: a folder that was moved or deleted
 /// should say so rather than opening the file manager on nothing.
 #[tauri::command]
-pub async fn download_reveal_directory(path: String) -> Result<(), CommandError> {
+pub async fn download_reveal_directory(
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<(), CommandError> {
+    /*
+      Android has no xdg-open and the app's managed copy lives in private
+      storage that a file manager cannot browse anyway. Open the system
+      Downloads destination through the player plugin; the JS-side selection
+      remembers which folder the user chose there.
+    */
+    #[cfg(target_os = "android")]
+    {
+        tauri_plugin_android_player::reveal_downloads(&app)
+            .await
+            .map_err(CommandError::provider)?;
+        return Ok(());
+    }
+    #[cfg(not(target_os = "android"))]
+    let _ = &app;
     let directory = std::path::PathBuf::from(path.trim());
     if directory.as_os_str().is_empty() {
         return Err(CommandError::validation("还没有设置下载目录"));
@@ -191,7 +223,7 @@ pub async fn download_reveal_directory(path: String) -> Result<(), CommandError>
             .spawn()
             .map_err(|_| CommandError::validation("无法打开访达"))?;
     }
-    #[cfg(all(unix, not(target_os = "macos")))]
+    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android"), not(target_os = "ios")))]
     {
         std::process::Command::new("xdg-open")
             .arg(directory.as_os_str())
@@ -735,6 +767,30 @@ mod tests {
         let records = DownloadRepository::list(&connection).unwrap();
         assert_eq!(records.len(), 1);
         assert_eq!(records[0].id, "active");
+    }
+
+    #[test]
+    fn remove_can_keep_the_download_file_while_forgetting_the_record() {
+        use super::{DownloadRepository, remove_downloads, remove_downloads_with_policy};
+        let connection = rusqlite::Connection::open_in_memory().unwrap();
+        crate::infrastructure::migrations::migrate(&connection).unwrap();
+        connection.execute_batch("INSERT INTO source_items(id,provider,bvid,cid) VALUES ('source','bilibili','BVTEST00001',1); INSERT INTO tracks(id,source_item_id,title) VALUES ('track','source','歌曲');").unwrap();
+        let path =
+            std::env::temp_dir().join(format!("bilimusic-test-{}.m4a", uuid::Uuid::new_v4()));
+        std::fs::write(&path, b"fixture").unwrap();
+        DownloadRepository::create(&connection, "saved", "track", path.to_str().unwrap()).unwrap();
+        DownloadRepository::complete(&connection, "saved", 7).unwrap();
+        let result = remove_downloads_with_policy(&connection, vec!["saved".into()], false);
+        assert!(result.failed.is_empty());
+        assert!(path.is_file());
+        assert!(DownloadRepository::list(&connection).unwrap().is_empty());
+        // A missing completed record no longer blocks either policy.
+        DownloadRepository::create(&connection, "gone", "track", path.to_str().unwrap()).unwrap();
+        DownloadRepository::complete(&connection, "gone", 7).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let result = remove_downloads(&connection, vec!["gone".into()]);
+        assert!(result.failed.is_empty());
+        assert!(DownloadRepository::list(&connection).unwrap().is_empty());
     }
 
     #[test]

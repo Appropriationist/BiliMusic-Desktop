@@ -46,6 +46,7 @@ import {PlayingVideoReplacement} from '../library/PlayingVideoReplacement'
 import {TouchOptions} from '../../shared/TouchOptions'
 import {ActionMenu} from '../../shared/ActionMenu'
 import {chooseTrackPlaylist} from '../library/trackActionStore'
+import {PlaybackModeOption} from '../player/PlaybackModeButton'
 import {logicalPlaybackIdentity, playbackClock, playbackRates, reloadCurrentAudioSource, usePlayerStore} from '../player/playerStore'
 import {commandErrorMessage, getDanmaku, getStoredLyrics, enrichStoredLyricLines, saveStoredLyrics, searchLyrics, setStoredLyricsBias} from '../../services/desktopApi'
 import {LyricBiasConflict, lyricsWereCleared, type LyricLine, type StoredLyrics} from '../../domain/lyrics'
@@ -920,7 +921,7 @@ export function LyricsView({open = true, duplicatePreview, chapters, fullscreenR
             <ActionMenu label={compact ? '播放设置' : '歌词页面更多操作'} panel panelClassName={compact ? 'mobile-playback-settings' : undefined} touchSheet={compact}>
               {close => (
                 <>
-                  {current.importedEntry?.trackId === current.id && (
+                  {current.source.provider === 'bilibili' && (
                     <button
                       type="button"
                       role="menuitem"
@@ -935,6 +936,7 @@ export function LyricsView({open = true, duplicatePreview, chapters, fullscreenR
                   )}
                   {compact && (
                     <>
+                      <PlaybackModeOption />
                       <PlaybackRateEntry
                         onOpen={() => {
                           close()

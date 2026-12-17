@@ -60,6 +60,11 @@
 .library-art-select { display:flex;align-items:center;gap:8px;cursor:pointer; }
 .library-art-select .track-select,.linked-select-row .track-select { flex:none;margin:0; }
 .library-track.selecting .library-copy { cursor:pointer; }
+.batch-selection-hint { margin:0; padding:0 2px 6px; color:var(--muted); font-size:var(--text-12); line-height:1.6; }
+.library-track.selecting[data-selected] { background:var(--playing-row-surface); box-shadow:inset 3px 0 0 var(--cyan); }
+.library-track.selecting .library-copy[role="checkbox"] { justify-content:center; }
+.library-track.selecting .library-copy[role="checkbox"]:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; border-radius:8px; }
+.library-track.selecting .library-art-select { cursor:pointer; }
 .import-mode { display: grid; gap: 9px; border: 1px solid var(--line); border-radius: 12px; margin: 8px 0 16px; padding: 10px; }
 .import-mode label { display: flex; align-items: start; gap: 8px; cursor: pointer; }
 .import-mode label span { display: grid; gap: 4px; }
@@ -311,6 +316,11 @@
 .listening-library .listening-tools:has(button) { height:30px;min-height:0;margin:4px 0; }
 .listening-library .playlist-grid { margin-top:0;padding-top:0; }
 .music-library .library-tab-content>header { display:none; }
+.home-music-sections > .music-library { padding-top:4px; }
+.home-music-sections > .music-library .library-tabs { margin-top:4px; }
+.home-music-sections .playlists-view { padding-top:0; }
+.music-library-inline > .library-tabs { width:100%;margin:4px 0 12px; }
+.music-library-inline > .library-tabs button { padding:8px 4px;font-size:var(--text-16); }
 .music-library .library-tabs { display:flex;justify-content:flex-start;gap:28px;padding:0;margin-bottom:16px; }
 .music-library .library-tabs button { font-size:var(--text-17);font-weight:600;padding:12px 3px;color:var(--muted); }
 .music-library .library-tabs button[aria-selected=true] { color:var(--ink); }
@@ -332,6 +342,7 @@
 .listening-library .creators-view:not(.creators-sidebar) { padding-top:0; }
 .music-library .library-tab-content { padding-top:0; }
 .music-library .collection-actions { margin-top:0; }
+.music-library .library-tab-content > header { display:none; }
 @media(max-width:960px) {
  :root[data-layout="mobile"] .music-library .library-tabs { display:grid;gap:0;padding:4px;margin:0 auto 12px; }
  :root[data-layout="mobile"] .music-library .library-tabs button { padding:0 4px;font-size:var(--text-14);border:0; }

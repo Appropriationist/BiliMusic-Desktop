@@ -141,12 +141,17 @@ export function LargeOffline() {
       {removal.pending && (
         <LargeDialog title="删除下载" onClose={removal.cancel} className="download-removal-dialog">
           <DownloadRemovalDetails removal={removal} keepsExportedFiles={isAndroid} />
-          <div className="large-options">
+          <div className="large-options download-removal-actions">
             <button type="button" disabled={removal.removing} onClick={removal.cancel}>
               取消
             </button>
-            <button type="button" className="action-danger" disabled={removal.removing} onClick={() => void removal.confirm()}>
-              {removal.removing ? '正在删除…' : '删除'}
+            <button
+              type="button"
+              className={removal.mode === 'delete-files' ? 'action-danger' : undefined}
+              disabled={removal.removing}
+              onClick={() => void removal.confirm()}
+            >
+              {removal.removing ? '正在处理…' : removal.removalLabel(removal.mode)}
             </button>
           </div>
         </LargeDialog>

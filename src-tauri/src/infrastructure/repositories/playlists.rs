@@ -59,6 +59,38 @@ impl PlaylistRepository {
         Ok(playlists)
     }
 
+    /// Editable playlists that contain this track. Used by "更换视频" on the
+    /// currently playing song, where the player only knows the track, not the
+    /// list it was started from. Linked Bilibili folders and imported lists are
+    /// left out: their rows mirror remote data and have their own replacement
+    /// path (imported entries or linked-video matching).
+    pub fn editable_containing(
+        connection: &Connection,
+        track_id: &str,
+    ) -> rusqlite::Result<Vec<PlaylistRecord>> {
+        let mut statement = connection.prepare(
+            "SELECT p.id FROM playlist_items i JOIN playlists p ON p.id=i.playlist_id
+             WHERE i.track_id=?1 AND p.id NOT LIKE 'import:%' AND p.id NOT LIKE 'bili-folder:%'
+             ORDER BY p.created_at DESC, p.rowid DESC",
+        )?;
+        let ids: Vec<String> = statement
+            .query_map(params![track_id], |row| row.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut playlists = Vec::with_capacity(ids.len() + 1);
+        let liked: bool = connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM favorites WHERE track_id=?1)",
+            params![track_id],
+            |row| row.get(0),
+        )?;
+        if liked {
+            playlists.push(Self::get(connection, FAVORITES_PLAYLIST_ID)?);
+        }
+        for id in ids {
+            playlists.push(Self::get(connection, &id)?);
+        }
+        Ok(playlists)
+    }
+
     pub fn get(connection: &Connection, id: &str) -> rusqlite::Result<PlaylistRecord> {
         if id == FAVORITES_PLAYLIST_ID {
             return Ok(PlaylistRecord {

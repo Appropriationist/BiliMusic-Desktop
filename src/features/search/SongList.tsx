@@ -26,6 +26,8 @@ import {
   Plus,
   RefreshCw,
   SearchX,
+  Square,
+  SquareCheck,
   UserRound,
   X
 } from '../../shared/icons'
@@ -42,6 +44,7 @@ import type {CatalogSong, SongGroup, SongPage, SongVersion, SongVersionKind} fro
 import {formatDuration} from '../../shared/time'
 import {getVideoParts} from '../../services/desktopApi'
 import {chooseTrackPlaylist} from '../library/trackActionStore'
+import type {Track} from '../../domain/track'
 import {toTrack} from '../../services/collectionTrack'
 import {labelTrackWithSong} from '../../services/trackIdentity'
 import {pickVersionPart} from './versionPart'
@@ -50,7 +53,39 @@ import {SongVersionList} from './SongVersionList'
 import {buildSingerPlaylist, useSingerPlaylist} from './singerPlaylist'
 import {isMobile} from '../../services/platform'
 import {MobilePage} from '../../shared/MobilePage'
+import {chooseDownload} from '../downloads/downloadRequest'
+import {usePlayerStore} from '../player/playerStore'
+import {accountEpoch} from '../../services/accountScope'
 import './song-list.css'
+
+type ResolvedSong = {song: CatalogSong; version: SongVersion; track: Track}
+
+/** Resolve each selected catalogue song to its best playable upload. */
+async function resolveSongs(songs: CatalogSong[], current: () => boolean): Promise<{tracks: Track[]; failed: number}> {
+  const tracks: Track[] = []
+  let failed = 0
+  for (const song of songs) {
+    if (!current()) return {tracks, failed}
+    try {
+      const versions = await getSongVersions(song)
+      const best = versions.group?.versions[versions.group.best]
+      if (!best) {
+        failed++
+        continue
+      }
+      const detail = await getVideoParts(best.bvid)
+      const part = pickVersionPart(detail, song)
+      if (!part) {
+        failed++
+        continue
+      }
+      tracks.push(labelTrackWithSong(toTrack(detail, part), song))
+    } catch {
+      failed++
+    }
+  }
+  return {tracks, failed}
+}
 
 export function SongList({
   query,
@@ -90,6 +125,24 @@ export function SongList({
     loaded instead of silently running a different query.
   */
   const [songTitlesOnly, setSongTitlesOnly] = useState(false)
+  const [selecting, setSelecting] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
+  const [busyAction, setBusyAction] = useState(false)
+  const [selectionMessage, setSelectionMessage] = useState<{kind: 'error' | 'info'; text: string} | null>(null)
+  const alive = useRef(true)
+  const actionRef = useRef(0)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+      actionRef.current++
+    }
+  }, [])
+  useEffect(() => {
+    setSelecting(false)
+    setSelectedIds(new Set())
+    setSelectionMessage(null)
+  }, [trimmed])
   const queryScope = `text:${trimmed}`
   const client = useQueryClient()
 
@@ -223,6 +276,48 @@ export function SongList({
         return title === wanted || title.replace(/\s*[(（].*$/, '') === wanted
       })
     : items
+  const selectedSongs = visible.filter(song => selectedIds.has(song.id))
+  const selectedCount = selectedSongs.length
+  const toggleSong = (id: string) =>
+    setSelectedIds(existing => {
+      const next = new Set(existing)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const exitSelection = () => {
+    setSelecting(false)
+    setSelectedIds(new Set())
+    setSelectionMessage(null)
+  }
+  const runSelection = async (action: 'next' | 'playlist' | 'download') => {
+    if (busyAction || !selectedSongs.length) return
+    const request = ++actionRef.current
+    const epoch = accountEpoch()
+    const current = () => alive.current && request === actionRef.current && epoch === accountEpoch()
+    setBusyAction(true)
+    setSelectionMessage(null)
+    try {
+      const result = await resolveSongs(selectedSongs, current)
+      if (!current()) return
+      if (result.failed) {
+        setSelectionMessage({kind: 'error', text: `${result.failed} 首未找到可播放的视频，已处理其余 ${result.tracks.length} 首。`})
+      }
+      if (!result.tracks.length) return
+      if (action === 'playlist') chooseTrackPlaylist(result.tracks)
+      else if (action === 'next') {
+        usePlayerStore.getState().playNext(result.tracks)
+        setSelectionMessage({kind: 'info', text: `已将 ${result.tracks.length} 首设为下一首播放`})
+      } else {
+        chooseDownload(result.tracks)
+        if (!result.failed) setSelectionMessage({kind: 'info', text: `已准备下载 ${result.tracks.length} 首`})
+      }
+    } catch (cause) {
+      if (current()) setSelectionMessage({kind: 'error', text: commandErrorMessage(cause)})
+    } finally {
+      if (current()) setBusyAction(false)
+    }
+  }
   // Every page reports the same total; the first one is the catalogue's count.
   const total = songs.data.pages[0]?.total ?? items.length
   if (!items.length) {
@@ -263,7 +358,55 @@ export function SongList({
           more of this person".
         */}
         <SingerPlaylistButton singer={singer} songs={visible} />
+        <button
+          type="button"
+          className="song-list-select-toggle"
+          aria-pressed={selecting}
+          onClick={() => {
+            if (selecting) exitSelection()
+            else {
+              setSelectionMessage(null)
+              setSelecting(true)
+            }
+          }}
+        >
+          {selecting ? '完成' : '多选'}
+        </button>
       </div>
+      {selecting && (
+        <div className="song-list-selection" role="toolbar" aria-label="已选歌曲操作">
+          <button
+            type="button"
+            disabled={busyAction}
+            onClick={() => setSelectedIds(selectedCount === visible.length ? new Set() : new Set(visible.map(song => song.id)))}
+          >
+            {selectedCount === visible.length && visible.length ? '取消全选' : '全选'}
+          </button>
+          <span role="status">已选 {selectedCount} 首</span>
+          <button type="button" disabled={busyAction || !selectedCount} onClick={() => void runSelection('next')}>
+            <ListPlus size={15} />
+            下一首播放
+          </button>
+          <button type="button" disabled={busyAction || !selectedCount} onClick={() => void runSelection('playlist')}>
+            <Plus size={15} />
+            加入歌单
+          </button>
+          <button type="button" disabled={busyAction || !selectedCount} onClick={() => void runSelection('download')}>
+            <Download size={15} />
+            下载所选
+          </button>
+          <button type="button" disabled={busyAction} onClick={exitSelection}>
+            <Check size={15} />
+            完成
+          </button>
+          {selectionMessage && (
+            <p className={selectionMessage.kind === 'error' ? 'song-selection-message error' : 'song-selection-message'} role={selectionMessage.kind === 'error' ? 'alert' : 'status'}>
+              {selectionMessage.text}
+            </p>
+          )}
+        </div>
+      )}
+      {selecting && <p className="batch-selection-hint song-selection-hint">点击歌名或左侧勾选框选择，再点一次取消；选好后点「完成」退出多选。</p>}
       <div className="song-list-head" aria-hidden="true">
         <span>#</span>
         <span>歌名</span>
@@ -279,9 +422,13 @@ export function SongList({
           index={index}
           siblings={items}
           onOpen={() => {
+            if (selecting) return
             setOpened(song)
           }}
           onPlayVersion={onPlayVersion}
+          selecting={selecting}
+          selected={selectedIds.has(song.id)}
+          onToggle={() => toggleSong(song.id)}
         />
       ))}
       {/*
@@ -349,7 +496,10 @@ function SongRow({
   index,
   siblings,
   onOpen,
-  onPlayVersion
+  onPlayVersion,
+  selecting,
+  selected,
+  onToggle
 }: {
   readonly song: CatalogSong
   readonly index: number
@@ -357,6 +507,9 @@ function SongRow({
   readonly siblings: CatalogSong[]
   readonly onOpen: () => void
   readonly onPlayVersion: (song: CatalogSong, version: SongVersion, siblings: CatalogSong[]) => void
+  readonly selecting: boolean
+  readonly selected: boolean
+  readonly onToggle: () => void
 }) {
   // The row's play button needs the version list, which is one request away. It
   // stays a play-on-open rather than pre-fetching every row: pre-fetching is the
@@ -417,13 +570,15 @@ function SongRow({
   }
   return (
     <div
-      className="song-list-row"
+      className={selecting ? `song-list-row selecting${selected ? ' selected' : ''}` : 'song-list-row'}
+      data-selected={selecting && selected ? 'true' : undefined}
       onContextMenu={event => {
+        if (selecting) return
         event.preventDefault()
         setMenuAt({x: event.clientX, y: event.clientY})
       }}
     >
-      {menuAt && (
+      {menuAt && !selecting && (
         <SongRowMenu
           at={menuAt}
           song={song}
@@ -437,7 +592,14 @@ function SongRow({
           onAdd={() => void addToPlaylist()}
         />
       )}
-      <button type="button" className="song-list-main" onClick={onOpen} aria-label={`打开 ${song.name} 的版本列表`}>
+      <button
+        type="button"
+        className="song-list-main"
+        onClick={selecting ? onToggle : onOpen}
+        aria-pressed={selecting ? selected : undefined}
+        aria-label={selecting ? `${selected ? '取消选择' : '选择'} ${song.name}` : `打开 ${song.name} 的版本列表`}
+      >
+        {selecting && <span className="song-list-check">{selected ? <SquareCheck size={20} /> : <Square size={20} />}</span>}
         <span className="song-list-index">{index + 1}</span>
         <Artwork className="song-list-art" src={song.coverUrl || undefined} />
         <span className="song-list-title">
@@ -454,16 +616,18 @@ function SongRow({
           <ChevronRight size={15} />
         </span>
       </button>
-      <button
-        type="button"
-        className="song-list-play"
-        aria-label={`播放 ${song.name}`}
-        title="播放最匹配的版本"
-        disabled={loading}
-        onClick={() => void playBest()}
-      >
-        {loading ? <LoaderCircle size={15} className="spin" /> : <Play size={15} fill="currentColor" />}
-      </button>
+      {!selecting && (
+        <button
+          type="button"
+          className="song-list-play"
+          aria-label={`播放 ${song.name}`}
+          title="播放最匹配的版本"
+          disabled={loading}
+          onClick={() => void playBest()}
+        >
+          {loading ? <LoaderCircle size={15} className="spin" /> : <Play size={15} fill="currentColor" />}
+        </button>
+      )}
     </div>
   )
 }

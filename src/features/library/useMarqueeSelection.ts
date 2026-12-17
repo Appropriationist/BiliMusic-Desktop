@@ -32,9 +32,17 @@ type Options = {
   /** Attribute the row element carries, so the box can find it. */
   readonly rowAttribute: string
   readonly enabled: boolean
+  /**
+   * While multi-selection is on, a tap on the row's title/cover belongs to the
+   * checkbox, not to the marquee. Without this exclusion the press started a
+   * pending marquee, release cleared the selection, and the following React
+   * click re-added only the tapped row — so tapping titles behaved like radio
+   * buttons while the small checkbox still accumulated.
+   */
+  readonly selectionMode?: boolean
 }
 
-export function useMarqueeSelection({container, onSelect, items, rowAttribute, enabled}: Options) {
+export function useMarqueeSelection({container, onSelect, items, rowAttribute, enabled, selectionMode = false}: Options) {
   const [rect, setRect] = useState<MarqueeRect | null>(null)
   const drag = useRef<{
     startX: number
@@ -93,6 +101,7 @@ export function useMarqueeSelection({container, onSelect, items, rowAttribute, e
       const target = event.target as Element | null
       if (!target) return
       if (target.closest('button, a, input, label, textarea, select, [role="button"], [role="menuitem"]')) return
+      if (selectionMode && target.closest('.library-copy, .library-art-select, .library-art')) return
       const bounds = element.getBoundingClientRect()
       drag.current = {
         startX: event.clientX,
@@ -155,7 +164,7 @@ export function useMarqueeSelection({container, onSelect, items, rowAttribute, e
       window.removeEventListener('pointerup', finish)
       window.removeEventListener('pointercancel', finish)
     }
-  }, [container, enabled, items, onSelect, rowAttribute])
+  }, [container, enabled, items, onSelect, rowAttribute, selectionMode])
 
   return {rect, setBase}
 }

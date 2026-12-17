@@ -4,6 +4,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.app.DownloadManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -40,6 +41,40 @@ internal class DownloadStorage(
     }
 
     private fun hasGrant(uri: Uri) = resolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }
+
+    /**
+     * Open the place the user chose for finished audio. Android has no
+     * xdg-open, so a desktop `reveal` command cannot be used here.
+     *
+     * With a SAF folder grant, ask the documents UI to browse that tree.
+     * Otherwise open the system Downloads screen, which is where the default
+     * export (Downloads/BiliMusic) lives. The returned description is used in
+     * a visible notice in the page.
+     */
+    fun revealIntent(): Intent {
+        val folder = tree
+        if (folder != null) {
+            if (hasGrant(folder)) {
+                val document = DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
+                return Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(document, DocumentsContract.Document.MIME_TYPE_DIR)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+            }
+            // Losing a SAF grant must not block opening the system Downloads
+            // screen; the settings page asks for re-selection separately.
+            return Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)
+        }
+        if (Build.VERSION.SDK_INT < 29) {
+            return Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(
+                    Uri.parse("content://media/external/file"),
+                    "vnd.android.document/directory",
+                )
+            }
+        }
+        return Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)
+    }
 
     fun pickerIntent() =
         Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {

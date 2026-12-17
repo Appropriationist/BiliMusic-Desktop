@@ -48,7 +48,7 @@ import {useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSPrope
 import {useVisibilityRules} from '../services/contentVisibility'
 import {currentDisplayVersion} from '../shared/version'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
-import {Download, UserRound, X, ArrowLeft, ArrowDownUp, Check, ChevronDown, ChevronRight, Heart, Home, Library, ListFilter, ListMusic, ListPlus, LoaderCircle, Trash2, Pause, Play, Plus, Search, SkipBack, SkipForward, Sparkles, Volume2, Waves, Sun, Moon} from '../shared/icons'
+import {Download, UserRound, X, ArrowLeft, ArrowDownUp, Check, ChevronDown, ChevronRight, Heart, Home, Library, ListFilter, ListMusic, ListPlus, LoaderCircle, RefreshCw, Trash2, Pause, Play, Plus, Search, SkipBack, SkipForward, Sparkles, Volume2, Waves, Sun, Moon} from '../shared/icons'
 import {reloadCurrentAudioSource, startPlaybackOnLaunch, usePlayerStore} from '../features/player/playerStore'
 import {installTrayBridge} from '../features/player/trayBridge'
 import {QualityPicker} from '../features/player/QualityPicker'
@@ -67,11 +67,13 @@ import {dismissEmbeddedView, useEmbeddedExtensionView} from '../features/plugins
 import {EXTENSION_NAVIGATION} from '../features/plugins/workspace'
 import {seasonCollection} from '../services/mediaSources'
 import type {SeasonSummary} from '../domain/bilibili'
+import type {Track} from '../domain/track'
 import {ScopedSearchField} from '../features/search/ScopedSearchField'
 import {SearchField} from '../features/search/SearchField'
 import {useSearchHistory} from '../features/search/useSearchHistory'
 import {LibraryView, MusicLibraryView} from '../features/library/LibraryView'
 import {LyricsView} from '../features/lyrics/LyricsView'
+import {PlayingVideoReplacement} from '../features/library/PlayingVideoReplacement'
 import {formatDuration} from '../shared/time'
 import {commandErrorMessage, createPlaylist, getVideoParts, saveLibraryTrack, FAVORITES_PLAYLIST, inDesktopShell, listPlaylists, listRecentTracks, toggleStoredFavorite} from '../services/desktopApi'
 import {CopyPlaybackDiagnostics, PlaybackErrorText} from '../features/player/PlaybackError'
@@ -89,6 +91,7 @@ import {useThemeStore, systemThemeSupported} from '../services/theme'
 import {themeActionLabel, themePreferenceLabel} from '../domain/theme'
 import {ThemeSystemIcon} from '../shared/ThemeSystemIcon'
 import {PlaylistButton, TrackMenuButton, TrackActionsHost} from '../features/library/TrackActions'
+import {HistoryDeleteDialog} from '../features/library/HistoryDeleteDialog'
 import {showTrackMenu} from '../features/library/trackActionStore'
 import {isMobile} from '../services/platform'
 import {PlayerProgress} from '../features/player/PlayerProgress'
@@ -180,7 +183,7 @@ export function App() {
   const [collectionResume, setCollectionResume] = useState<CollectionResumeRequest>()
   const [collectionSearch, setCollectionSearch] = useState('')
 
-  const [hubSection, setHubSection] = useState<'playlists' | 'collections' | 'creators'>('playlists')
+  const [hubSection, setHubSection] = useState<'playlists' | 'collections'>('playlists')
   const contentScroll = useRef<HTMLDivElement>(null)
   const stageFrame = useRef<HTMLDivElement>(null)
   const activeStageScroll = () => stageFrame.current?.querySelector<HTMLElement>(':scope > .stage-scroll:not([hidden])')
@@ -277,7 +280,8 @@ export function App() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the embedded view must clear the search focus in the same layout pass; deferring it would flash the focused field.
     setSearchFocused(false)
   }, [embeddedView])
-  const [libraryTab, setLibraryTab] = useState<'saved' | 'recent'>('saved')
+  const [libraryTab, setLibraryTab] = useState<'recent' | 'saved' | 'playlists' | 'collections' | 'creators'>('recent')
+  const [musicTab, setMusicTab] = useState<'recent' | 'saved' | 'playlists' | 'collections' | 'creators'>('saved')
   const [query, setQuery] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
   const searchOrigin = useRef(HOME_NAV)
@@ -479,7 +483,6 @@ export function App() {
       onImport={() => setImportOpen(true)}
       onCollectionOpen={openCollection}
       onOpenFolder={openFolder}
-      onOpenCreatorFolder={openCreatorFolder}
       section={hubSection}
       onSectionChange={setHubSection}
     />
@@ -507,6 +510,8 @@ export function App() {
   }, [current?.id, current?.partCount, current?.resolveParts, queryClient])
   const status = usePlayerStore(state => state.status)
   const queueOpen = usePlayerStore(state => state.queueOpen)
+  const [replacingCurrent, setReplacingCurrent] = useState<Track | null>(null)
+  const [historyDelete, setHistoryDelete] = useState<Track[]>()
   const [queueSorting, setQueueSorting] = useState(false)
   const queueSheet = isMobile && compact
   const queuePresent = usePanelPresence(queueOpen, 220)
@@ -948,6 +953,7 @@ export function App() {
               <ThemeControlIcon slot="queue">
                 <ListMusic size={18} />
               </ThemeControlIcon>
+              <span className="dock-control-label" aria-hidden="true">队列</span>
             </button>
           </div>
           <PlayerProgress chapters={detailDock ? chapters.items : undefined} endControl={phoneChapters ? <ChapterTrigger model={chapters} variant="time" /> : undefined} />
@@ -966,6 +972,12 @@ export function App() {
               // checks while listening, and burying it in the lyrics page meant
               // nobody knew what they were hearing.
               <QualityPicker track={current} onChanged={reloadCurrentAudioSource} />
+            )}
+            {current && current.source.provider === 'bilibili' && (
+              <button type="button" className="dock-replace-video" aria-label="更换当前视频" onClick={() => setReplacingCurrent(current)}>
+                <RefreshCw size={16} />
+                <span>更换视频</span>
+              </button>
             )}
             <Volume2 size={18} />
             <RangeControl data-playback-space-range aria-label="音量" min="0" max="1" step="0.01" value={volume} onChange={event => setVolume(Number(event.target.value))} />
@@ -1312,7 +1324,25 @@ export function App() {
               </section>
 
               {compact ? (
-                hub
+                <section className="home-music-sections" aria-label="我的音乐">
+                  <MusicLibraryView
+                    tab={libraryTab}
+                    onTabChange={setLibraryTab}
+                    scope="home"
+                    scrollable
+                    fill={false}
+                    active={homeActive}
+                    playlists={allPlaylists}
+                    playlistsLoading={playlists.isLoading}
+                    onOpenPlaylist={openPlaylist}
+                    onPlaylistRemoved={playlistRemoved}
+                    onCreatePlaylist={() => setCreatingPlaylist(true)}
+                    onImportPlaylist={() => setImportOpen(true)}
+                    onOpenCollection={openCollection}
+                    onOpenFolder={openFolder}
+                    onOpenCreatorFolder={openCreatorFolder}
+                  />
+                </section>
               ) : (
                 <>
                   <section className="quick-actions home-quick-actions">
@@ -1360,7 +1390,7 @@ export function App() {
                       </div>
                       <button
                         onClick={() => {
-                          setLibraryTab('recent')
+                          setMusicTab('recent')
                           setActiveNav('音乐库')
                         }}
                       >
@@ -1395,7 +1425,7 @@ export function App() {
                                 }
                                 void usePlayerStore.getState().playFromList(homeTracks.data || [], track.id)
                               }}
-                              onContextMenu={event => showTrackMenu(event, track, undefined, homeTracks.data)}
+                              onContextMenu={event => showTrackMenu(event, track, undefined, homeTracks.data, {removeTrack: {label: '删除播放记录', run: () => setHistoryDelete([track])}})}
                             >
                               <button className="row-play" disabled={offlineUnavailable(track, offline)} onClick={() => void usePlayerStore.getState().playFromList(homeTracks.data || [], track.id)} aria-current={isCurrent ? 'true' : undefined} aria-label={`播放 ${track.title}`}>
                                 {isCurrent ? (
@@ -1418,7 +1448,7 @@ export function App() {
                               <span>{formatDuration(track.durationSeconds)}</span>
                               <div className="row-actions">
                                 <PlaylistButton track={track} />
-                                <TrackMenuButton track={track} tracks={homeTracks.data} />
+                                <TrackMenuButton track={track} tracks={homeTracks.data} actions={{removeTrack: {label: '删除播放记录', run: () => setHistoryDelete([track])}}} />
                               </div>
                             </div>
                           )
@@ -1437,7 +1467,21 @@ export function App() {
               </RetainedStagePage>
             )}
             <RetainedStagePage key={`music:${pageAccount}`} active={musicActive} className={isMobile ? 'library-stage-pager' : undefined}>
-              <MusicLibraryView tab={libraryTab} onTabChange={setLibraryTab} fill={isMobile} active={musicActive} />
+              <MusicLibraryView
+                tab={musicTab}
+                onTabChange={setMusicTab}
+                fill={isMobile}
+                active={musicActive}
+                playlists={allPlaylists}
+                playlistsLoading={playlists.isLoading}
+                onOpenPlaylist={openPlaylist}
+                onPlaylistRemoved={playlistRemoved}
+                onCreatePlaylist={() => setCreatingPlaylist(true)}
+                onImportPlaylist={() => setImportOpen(true)}
+                onOpenCollection={openCollection}
+                onOpenFolder={openFolder}
+                onOpenCreatorFolder={openCreatorFolder}
+              />
             </RetainedStagePage>
             {/*
               Downloads as a page of its own.
@@ -1645,6 +1689,19 @@ export function App() {
           </div>
         )}
         <TrackActionsHost />
+        {replacingCurrent && <PlayingVideoReplacement track={replacingCurrent} onClose={() => setReplacingCurrent(null)} />}
+        {historyDelete && (
+          <HistoryDeleteDialog
+            tracks={historyDelete}
+            onClose={() => setHistoryDelete(undefined)}
+            onDeleted={() => {
+              setHistoryDelete(undefined)
+              setActionError('已删除播放记录')
+              void queryClient.invalidateQueries({queryKey: accountQueryKey('home-recent')})
+              void queryClient.invalidateQueries({queryKey: accountQueryKey('library')})
+            }}
+          />
+        )}
       </div>
       {miniMode && <MiniPlayer busy={miniBusy} onRestore={(lyrics, queue) => void changeMiniMode(false, lyrics, queue)} onFavorite={() => void toggleCurrentFavorite()} favoritePending={favoritePending} onError={cause => setActionError(commandErrorMessage(cause))} />}
       {miniMode && (actionError || playbackError) && (

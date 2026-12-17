@@ -181,6 +181,7 @@ export function CollectionsView({
             {organizer.error}
           </p>
         )}
+        {expanded && organizer.hint}
         {expanded && (entriesInOrder.length > 0 ? entries : !loadingCollections && <p className="sidebar-empty">暂无收藏</p>)}
         {moveError}
       </section>
@@ -264,6 +265,7 @@ export function CollectionsView({
           {organizer.error}
         </p>
       )}
+      {organizer.hint}
       {entries}
       {moveError}
     </section>

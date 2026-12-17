@@ -6,7 +6,6 @@ import {SettingsDisclosure} from '../features/settings/SettingsDisclosure'
 import {AndroidDownloadDestinationField} from '../features/downloads/AndroidDownloadDestination'
 import {isAndroid} from '../services/platform'
 import {PluginSettingsEntry} from '../features/settings/PluginSettings'
-import {ExtensionSettingsEntry} from '../features/settings/ExtensionsSettings'
 import {LoudnessSettings} from '../features/settings/LoudnessSettings'
 import {SystemTitleLyricsSettings} from '../features/settings/SystemTitleLyricsSettings'
 import {accountQueryKey, accountQueryFilter, resetAccountQueries} from '../services/queryKeys'
@@ -29,7 +28,7 @@ import {useSyncAttention} from '../services/syncAttention'
 import {LargeDialog} from './LargeDialog'
 import {Failure} from './Library'
 
-export function LargeSettings({onOpenExtensions, onOpenPluginSettings}: {readonly onOpenExtensions: () => void; readonly onOpenPluginSettings: () => void}) {
+export function LargeSettings({onOpenPluginSettings}: {readonly onOpenPluginSettings: () => void}) {
   const themePreference = useThemeStore(s => s.preference),
     setTheme = useThemeStore(s => s.setTheme),
     followsSystem = systemThemeSupported()
@@ -41,7 +40,6 @@ export function LargeSettings({onOpenExtensions, onOpenPluginSettings}: {readonl
     <>
       <LargeAccount />
       <div className="large-settings-common">
-        <ExtensionSettingsEntry onOpen={onOpenExtensions} />
         <PluginSettingsEntry onOpen={onOpenPluginSettings} />
         <UpdateSettings large />
         <DiagnosticsSettings large />

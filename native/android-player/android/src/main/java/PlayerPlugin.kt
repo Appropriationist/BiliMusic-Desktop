@@ -1,7 +1,9 @@
 package app.bilimusic.player
 
 import android.app.Activity
+import android.app.DownloadManager
 import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.os.Build
@@ -293,6 +295,40 @@ class PlayerPlugin(
                 _: Exception,
             ) {
                 invoke.reject("无法恢复默认目录，请重新选择文件夹")
+            }
+        }
+    }
+
+    // Rust-only: opens the system Downloads view or the folder chosen in
+    // Download settings. Android has no xdg-open.
+@Command
+    fun reveal_downloads(invoke: Invoke) {
+        activity.runOnUiThread {
+            try {
+                val intent = downloadStorage.revealIntent().apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                activity.startActivity(intent)
+                invoke.resolve()
+            } catch (error: ActivityNotFoundException) {
+                // Some file managers do not accept a SAF directory; the system
+                // Downloads screen is always available and still shows the
+                // exported BiliMusic folder.
+                try {
+                    val fallback = Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    activity.startActivity(fallback)
+                    invoke.resolve()
+                } catch (_: Exception) {
+                    invoke.reject("没有可用的文件管理器或系统下载页面")
+                }
+            } catch (error: Exception) {
+                invoke.reject(
+                    if (error is SecurityException) {
+                        "保存文件夹的授权已失效，请在设置中重新选择下载目录"
+                    } else {
+                        error.message ?: "无法打开系统下载页面，请从文件管理器查看"
+                    },
+                )
             }
         }
     }

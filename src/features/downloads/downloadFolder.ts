@@ -53,19 +53,37 @@ export function confirmOpenFolder(): Promise<boolean> {
     // a modal root to the tree.
     const host = document.createElement('div')
     host.className = 'folder-confirm-backdrop'
-    host.innerHTML = `
-      <div class="folder-confirm" role="dialog" aria-modal="true" aria-labelledby="folder-confirm-title">
-        <h2 id="folder-confirm-title">打开下载文件夹？</h2>
-        <p>会在系统的文件管理器里打开下载目录。</p>
-        <label class="folder-confirm-remember">
-          <input type="checkbox" id="folder-confirm-remember" />
-          <span>记住我的选择，以后直接打开</span>
-        </label>
-        <div class="folder-confirm-actions">
-          <button type="button" class="folder-confirm-cancel">取消</button>
-          <button type="button" class="folder-confirm-ok">打开</button>
-        </div>
-      </div>`
+    const dialog = document.createElement('div')
+    dialog.className = 'folder-confirm'
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('aria-modal', 'true')
+    dialog.setAttribute('aria-labelledby', 'folder-confirm-title')
+    const title = document.createElement('h2')
+    title.id = 'folder-confirm-title'
+    title.textContent = '打开下载文件夹？'
+    const description = document.createElement('p')
+    description.textContent = '会在系统的文件管理器里打开下载目录。'
+    const rememberLabel = document.createElement('label')
+    rememberLabel.className = 'folder-confirm-remember'
+    const rememberInput = document.createElement('input')
+    rememberInput.type = 'checkbox'
+    rememberInput.id = 'folder-confirm-remember'
+    const rememberText = document.createElement('span')
+    rememberText.textContent = '记住我的选择，以后直接打开'
+    rememberLabel.append(rememberInput, rememberText)
+    const actions = document.createElement('div')
+    actions.className = 'folder-confirm-actions'
+    const cancel = document.createElement('button')
+    cancel.type = 'button'
+    cancel.className = 'folder-confirm-cancel'
+    cancel.textContent = '取消'
+    const open = document.createElement('button')
+    open.type = 'button'
+    open.className = 'folder-confirm-ok'
+    open.textContent = '打开'
+    actions.append(cancel, open)
+    dialog.append(title, description, rememberLabel, actions)
+    host.append(dialog)
     const finish = (result: boolean) => {
       const remember = host.querySelector<HTMLInputElement>('#folder-confirm-remember')?.checked
       if (remember) write(result ? 'always' : 'never')

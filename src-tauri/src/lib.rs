@@ -53,8 +53,53 @@ fn show_main_window(app: &tauri::AppHandle) {
     }
 }
 
+#[cfg(target_os = "windows")]
+fn show_windows_error(message: &str) {
+    use windows::{
+        Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MessageBoxW},
+        core::HSTRING,
+    };
+    let text = HSTRING::from(message);
+    let caption = HSTRING::from("Vidless");
+    unsafe {
+        MessageBoxW(None, &text, &caption, MB_OK | MB_ICONERROR);
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn install_windows_panic_dialog() {
+    use std::sync::Once;
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            previous(info);
+            // The Windows release binary has no console. A panic on the main
+            // thread (including a failed Tauri setup hook) otherwise looks like
+            // the process vanishing without a window.
+            if std::thread::current().name() != Some("main") {
+                return;
+            }
+            let message = format!(
+                "Vidless {}.{} 遇到错误，程序无法继续运行。\n\n{}\n\n请把此对话框截图反馈给开发者。日志目录：%APPDATA%\\app.vidless.desktop\\diagnostics-v1",
+                env!("CARGO_PKG_VERSION"),
+                env!("BILIMUSIC_BUILD_NUMBER"),
+                info
+            );
+            if let Some(directory) = std::env::var_os("APPDATA").map(std::path::PathBuf::from) {
+                let directory = directory.join("app.vidless.desktop");
+                let _ = std::fs::create_dir_all(&directory);
+                let _ = std::fs::write(directory.join("startup-error.log"), &message);
+            }
+            show_windows_error(&message);
+        }));
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "windows")]
+    install_windows_panic_dialog();
     let builder =
         tauri::Builder::default().manage(infrastructure::update_install::UpdateState::default());
     #[cfg(all(desktop, not(target_env = "ohos")))]
@@ -175,9 +220,17 @@ pub fn run() {
                 interface::media::observe_ohos_listening(app.handle().clone());
             }
             #[cfg(desktop)]
-            tray_player::initialize(app.handle()).inspect_err(|_| {
-                diagnostics.startup_step(Step::NativeReady, Outcome::Failed);
-            })?;
+            if let Err(error) = tray_player::initialize(app.handle()) {
+                // A missing or blocked notification area must not prevent the
+                // main window from opening.
+                diagnostics.device_failure(
+                    Step::NativeReady,
+                    None,
+                    "tray_unavailable".into(),
+                    infrastructure::diagnostics::now_ms(),
+                );
+                eprintln!("[tray] initialization failed: {error}");
+            }
             diagnostics.startup_step(Step::NativeReady, Outcome::Succeeded);
             diagnostics.startup_step(Step::WebviewReady, Outcome::Started);
             #[cfg(target_os = "windows")]
@@ -293,6 +346,7 @@ pub fn run() {
             interface::commands::library_summary,
             interface::commands::library_record_play,
             interface::commands::library_save_track,
+            interface::commands::library_remove_saved,
             interface::playback::track_playback_url,
             interface::playback::track_playback_plan,
             interface::commands::playlist_rename,
@@ -413,6 +467,7 @@ pub fn run() {
             interface::commands::playlist_tracks,
             interface::commands::playlist_reorder,
             interface::commands::playlist_replace_video,
+            interface::commands::playlist_replace_targets,
             interface::commands::playlist_add_track,
             interface::commands::playlist_add_tracks,
             interface::commands::playlist_remove_track,

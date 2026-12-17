@@ -69,10 +69,13 @@ Android 大屏 / 车机（1280×720，横屏触控与遥控器布局）：
 
 ### Windows x64
 
+Windows 安装包未进行商业代码签名。下载后如遇 Windows 安全提示（因文件带下载来源标记），可右键文件 →「属性」→ 勾选「解除锁定」→「确定」，或直接使用下面的 MSI。安装器和程序运行需要系统 `%TEMP%` 目录可写；`%TEMP%` 被安全软件拦截或磁盘已满时，NSIS 安装器会提示无法写入临时文件。
+
 | 文件 | 说明 |
 | --- | --- |
-| [`Vidless_0.1.1_x64-setup.exe`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe) | 安装版（推荐）；当前用户安装，不需要管理员权限 |
-| [`Vidless_0.1.1_portable_windows_x64.zip`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_portable_windows_x64.zip) | 便携版压缩包，解压后运行 `Vidless_0.1.1_portable.exe` |
+| [`Vidless_0.1.1_x64-setup.exe`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe) | NSIS 安装版；当前 Windows 用户安装，不需要管理员权限 |
+| [`Vidless_0.1.1_x64_en-US.msi`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_x64_en-US.msi) | MSI 安装版（替代）；不经过 NSIS 解压流程，适合 `%TEMP%` 不可用的情况 |
+| [`Vidless_0.1.1_portable_windows_x64.zip`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_portable_windows_x64.zip) | 便携版压缩包，解压后进入 `Vidless_0.1.1_portable_windows_x64` 运行 `Vidless_0.1.1_portable.exe` |
 | [`Vidless_0.1.1_portable.exe`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_portable.exe) | 单独下载便携版可执行文件 |
 
 ### Android 手机 / 平板（ARM64）

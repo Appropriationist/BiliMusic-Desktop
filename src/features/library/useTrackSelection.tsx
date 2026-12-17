@@ -66,12 +66,17 @@ export function BatchTrackActions({
   downloadScope,
   allowAutoMatch = false,
   linkedFolderId,
+  removeTitle = '从当前歌单移除',
+  removeMessage,
   onChoosePlaylist = chooseTrackPlaylist
 }: {
   readonly selection: ReturnType<typeof useTrackSelection>
   readonly total: number
   readonly allowAutoMatch?: boolean
   readonly linkedFolderId?: number
+  /** What a list owns, named on the confirmation instead of assuming a playlist. */
+  readonly removeTitle?: string
+  readonly removeMessage?: (count: number) => string
   readonly onChoosePlaylist?: (tracks: Track[]) => void
   readonly downloadScope?: string
   readonly onHide?: (tracks: Track[]) => Promise<void>
@@ -181,9 +186,10 @@ export function BatchTrackActions({
           完成
         </button>
       </div>
+      <p className="batch-selection-hint">点击歌曲或左侧勾选框即可选择，再点一次取消；选好后点「完成」退出多选。</p>
       {confirmRemove && onRemove && (
         <ConfirmRemovalDialog
-          title="从当前歌单移除"
+          title={removeTitle}
           confirmLabel="移除所选"
           onClose={() => setConfirmRemove(undefined)}
           onConfirm={async current => {
@@ -191,7 +197,7 @@ export function BatchTrackActions({
             if (current()) exit()
           }}
         >
-          从当前歌单移除已选的 {confirmRemove.length} 首歌曲？
+          {removeMessage ? removeMessage(confirmRemove.length) : `从当前歌单移除已选的 ${confirmRemove.length} 首歌曲？`}
         </ConfirmRemovalDialog>
       )}
       {message && (

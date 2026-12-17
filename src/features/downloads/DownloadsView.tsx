@@ -175,7 +175,6 @@ export function DownloadsView({active = true, filter = 'all', removal, onNotice,
                   role: 'checkbox' as const,
                   'aria-checked': removalState.ids.has(item.id),
                   tabIndex: 0,
-                  onClick: () => removalState.toggle(item.id),
                   onKeyDown: (event: ReactKeyboardEvent) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault()
@@ -190,6 +189,16 @@ export function DownloadsView({active = true, filter = 'all', removal, onNotice,
                 key={item.id}
                 data-download-selected={(selecting && removalState.ids.has(item.id)) || undefined}
                 {...selectionProps}
+                onClickCapture={event => {
+                  /*
+                    One tap selects the row. The checkbox and the old action
+                    buttons stay outside this path: without this guard a tap on
+                    a button toggled the selection and ran the button as well.
+                  */
+                  if (!selecting || event.target === event.currentTarget) return
+                  if ((event.target as Element).closest('button, input, label, a, [role="button"]')) return
+                  removalState.toggle(item.id)
+                }}
                 onContextMenu={
                   removalState.selecting
                     ? undefined
@@ -257,12 +266,17 @@ export function DownloadsView({active = true, filter = 'all', removal, onNotice,
       {removalState.pending && (
         <CollectionDialog title="删除下载" onClose={removalState.cancel} canClose={removalState.canClose} className="download-removal-dialog">
           <DownloadRemovalDetails removal={removalState} keepsExportedFiles={isAndroid} />
-          <footer>
+          <footer className="download-removal-actions">
             <button type="button" className="collection-flat-button" disabled={removalState.removing} onClick={removalState.cancel}>
               取消
             </button>
-            <button type="button" className="collection-primary" disabled={removalState.removing} onClick={() => void removalState.confirm()}>
-              {removalState.removing ? '正在删除…' : '删除'}
+            <button
+              type="button"
+              className={removalState.mode === 'delete-files' ? 'collection-primary action-danger-solid' : 'collection-primary'}
+              disabled={removalState.removing}
+              onClick={() => void removalState.confirm()}
+            >
+              {removalState.removing ? '正在处理…' : removalState.removalLabel(removalState.mode)}
             </button>
           </footer>
         </CollectionDialog>

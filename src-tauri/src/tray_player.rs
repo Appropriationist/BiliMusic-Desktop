@@ -232,7 +232,9 @@ fn opens_panel(button: tauri::tray::MouseButton) -> bool {
 
 /// Mirror the main window's playback state onto the tray.
 pub fn update(app: &AppHandle, snapshot: &Snapshot) {
-    let state = app.state::<TrayPlayer>();
+    let Some(state) = app.try_state::<TrayPlayer>() else {
+        return;
+    };
     let changed = {
         let Ok(mut current) = state.snapshot.lock() else {
             return;
@@ -266,7 +268,8 @@ pub fn tray_player_snapshot(window: WebviewWindow) -> Result<Snapshot, String> {
         return Err("Invalid tray player window".into());
     }
     window
-        .state::<TrayPlayer>()
+        .try_state::<TrayPlayer>()
+        .ok_or("托盘面板不可用")?
         .snapshot
         .lock()
         .map(|value| value.clone())

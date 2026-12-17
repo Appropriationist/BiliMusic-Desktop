@@ -458,11 +458,14 @@ test('player header stays in toolbar order and the video window has an exit to b
   const player = await readFile('src/large-screen/Player.tsx', 'utf8')
   assert.match(player, /data-focus="video-fullscreen"\s+data-focus-left="player-back"\s+data-focus-up="player-back"/)
 })
-test('large-screen Search and settings present executable plugin slots and views', async () => {
+test('large-screen Search keeps plugin slots while settings only expose installed plugin configuration', async () => {
   const app = await readFile('src/large-screen/LargeScreenApp.tsx', 'utf8')
   assert.match(app, /kind: 'search', title: '搜索'/)
   assert.doesNotMatch(app, /kind: 'recommendations', title:/)
-  assert.match(app, /onOpenExtensions=\{\(\) => navigate\(\{\s*kind: 'extensions'\s*\}\)\}[\s\S]*?<ExtensionsSettings pluginId=\{pluginId\}[\s\S]*?kind: 'extensions', pluginId: id/)
+  assert.doesNotMatch(app, /onOpenExtensions=\{/)
+  assert.match(app, /onOpenPluginSettings=\{\(\) => navigate\(\{\s*kind: 'plugin-settings'\s*\}\)\}/)
+  assert.match(app, /<PluginSettings \/>/)
+  assert.doesNotMatch(app, /<ExtensionSettingsEntry/)
   const library = await readFile('src/large-screen/Library.tsx', 'utf8')
   assert.match(library, /showExplore && <ExploreLanding/)
   assert.match(app, /<EmbeddedExtensionPage/)

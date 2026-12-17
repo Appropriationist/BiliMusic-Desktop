@@ -1,4 +1,4 @@
-﻿/**
+/**
  * The downloads page.
  *
  * Laid out as the user described: a category strip, bulk actions, and rows that
@@ -16,6 +16,7 @@
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 import {useMemo, useState} from 'react'
 import {invoke} from '@tauri-apps/api/core'
+import {isAndroid} from '../../services/platform'
 import {
   CheckCircle2,
   CircleAlert,
@@ -102,7 +103,20 @@ export function DownloadsPage({active}: {readonly active: boolean}) {
 
   const openFolder = async () => {
     setError('')
+    setNotice('')
     try {
+      /*
+        Android has no desktop file manager command. Its managed audio lives in
+        private storage, so the native side opens the system Downloads page
+        (or the folder picked in Download settings) instead. Asking the
+        desktop "remember my choice?" dialog here is noise and its checkbox is
+        meaningless on a phone.
+      */
+      if (isAndroid) {
+        await invoke('download_reveal_directory', {path: ''})
+        setNotice('已打开保存位置；也可在下载设置中更换保存文件夹')
+        return
+      }
       const directory = await getDownloadDirectory()
       if (!directory) {
         setSettingsOpen(true)

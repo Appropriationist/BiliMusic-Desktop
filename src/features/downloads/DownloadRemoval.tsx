@@ -11,6 +11,7 @@ export const canRetryDownload = (record: DownloadRecord) => record.status === 'f
 export const canRemoveDownload = (record: DownloadRecord) => record.status === 'completed' || canRetryDownload(record)
 export const downloadTitle = (record: DownloadRecord) => record.track?.displayTitle || record.track?.title || record.targetPath.split(/[\\/]/).pop() || '音乐文件'
 
+export type DownloadRemovalMode = 'delete-files' | 'records-only'
 type PendingRemoval = {records: DownloadRecord[]; epoch: number; batch: boolean}
 
 export function useDownloadRemoval(records: DownloadRecord[]) {
@@ -18,6 +19,12 @@ export function useDownloadRemoval(records: DownloadRecord[]) {
   const [selecting, setSelecting] = useState(false)
   const [ids, setIds] = useState<Set<string>>(() => new Set())
   const [pending, setPending] = useState<PendingRemoval>()
+  /**
+   * Chosen in the dialog. Keeping the choice out of `pending` means a failed
+   * batch keeps the same policy for its retry and switching the policy does not
+   * restart the in-flight state machine.
+   */
+  const [mode, setMode] = useState<DownloadRemovalMode>('delete-files')
   const [removing, setRemoving] = useState(false)
   const [error, setError] = useState('')
   const [failures, setFailures] = useState<{id: string; message: string}[]>([])
@@ -31,6 +38,7 @@ export function useDownloadRemoval(records: DownloadRecord[]) {
       setSelecting(false)
       setIds(new Set())
       setPending(undefined)
+      setMode('delete-files')
       setRemoving(false)
       setError('')
       setFailures([])
@@ -46,6 +54,9 @@ export function useDownloadRemoval(records: DownloadRecord[]) {
     if (inFlight.current || !items.length) return
     setError('')
     setFailures([])
+    // A failed/missing row has no file to delete. Starting on records-only
+    // makes the final button say what will actually happen.
+    setMode(items.every(record => record.status !== 'completed') ? 'records-only' : 'delete-files')
     setPending({records: items, epoch: accountEpoch(), batch})
   }
   const cancel = () => {
@@ -54,12 +65,13 @@ export function useDownloadRemoval(records: DownloadRecord[]) {
   const confirm = async () => {
     if (!pending || pending.epoch !== accountEpoch() || inFlight.current) return
     inFlight.current = pending
+    const policy = mode
     setRemoving(true)
     setError('')
     setFailures([])
     const current = () => inFlight.current === pending && accountEpoch() === pending.epoch
     try {
-      const result = await removeDownloads(pending.records.map(record => record.id))
+      const result = await removeDownloads(pending.records.map(record => record.id), {deleteFiles: policy === 'delete-files'})
       await client.invalidateQueries({queryKey: accountKeyAt(pending.epoch, 'downloads')})
       if (!current()) return
       if (result.failed.length) {
@@ -89,6 +101,8 @@ export function useDownloadRemoval(records: DownloadRecord[]) {
     eligibleCount: eligible.length,
     ids,
     pending,
+    mode,
+    setMode,
     removing,
     error,
     failures,
@@ -126,7 +140,9 @@ export function useDownloadRemoval(records: DownloadRecord[]) {
     requestSelected: () => request(selected, true),
     canClose: () => !inFlight.current,
     cancel,
-    confirm
+    confirm,
+    /** Label for the dialog's final confirmation button, derived from the selected policy. */
+    removalLabel: (policy: DownloadRemovalMode) => (policy === 'delete-files' ? '删除文件' : '删除记录')
   }
 }
 
@@ -190,11 +206,45 @@ export function DownloadRemovalDetails({removal, keepsExportedFiles}: {readonly 
   const {pending, error, failures} = removal
   if (!pending) return null
   const single = !pending.batch ? pending.records[0] : undefined
-  const completed = pending.records.some(record => record.status === 'completed')
+  const completed = pending.records.filter(record => record.status === 'completed')
+  const onlyRecord = pending.records.every(record => record.status !== 'completed')
+  const count = pending.records.length
   return (
     <>
-      {single ? <p className="download-removal-name">{downloadTitle(single)}</p> : <p>删除选中的 {pending.records.length} 项下载？</p>}
-      <p>{completed ? (keepsExportedFiles ? '删除应用内的离线副本。系统下载目录中已导出的文件会保留。' : '删除本机的离线副本，歌曲仍保留在原歌单和收藏中。') : '仅移除下载记录。'}</p>
+      {single ? <p className="download-removal-name">{downloadTitle(single)}</p> : <p className="download-removal-name">已选 {count} 项下载</p>}
+      {!onlyRecord && <div className="download-removal-options" role="radiogroup" aria-label="选择要删除的内容">
+        <label className="download-removal-option" data-checked={removal.mode === 'delete-files' || undefined}>
+          <input type="radio" name="download-removal-mode" aria-label="删除文件" checked={removal.mode === 'delete-files'} disabled={removal.removing} onChange={() => removal.setMode('delete-files')} />
+          <span>
+            <strong>删除文件</strong>
+            <small>
+              {completed.length
+                ? keepsExportedFiles
+                  ? '删除应用内下载的歌曲，并清掉下载记录。已导出到手机「下载」的文件会保留。'
+                  : '删除已下载的歌曲，并清掉下载记录，腾出磁盘空间。歌单和收藏不受影响。'
+                : '没有可删除的歌曲文件；失败或丢失的记录会一并清除。'}
+            </small>
+          </span>
+        </label>
+        <label className="download-removal-option" data-checked={removal.mode === 'records-only' || undefined}>
+          <input type="radio" name="download-removal-mode" aria-label="删除记录" checked={removal.mode === 'records-only'} disabled={removal.removing} onChange={() => removal.setMode('records-only')} />
+          <span>
+            <strong>删除记录</strong>
+            <small>
+              {keepsExportedFiles
+                ? '只清掉下载列表里的这项记录。歌曲文件仍保留在应用内，但不再从这里离线播放。'
+                : '只清掉下载记录，歌曲文件仍留在下载文件夹，继续占用磁盘空间，需要时再手动删除。'}
+            </small>
+          </span>
+        </label>
+      </div>}
+      {onlyRecord ? (
+        <p className="download-removal-summary">这些项没有可删除的歌曲文件，只会删除下载记录。</p>
+      ) : (
+        <p className="download-removal-summary">
+          {removal.mode === 'delete-files' ? '将删除歌曲文件，无法恢复。' : '将只删除下载记录，歌曲文件不会被删除。'}
+        </p>
+      )}
       {error && (
         <p role="alert" className="inline-error">
           {error}

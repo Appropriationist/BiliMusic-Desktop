@@ -5,10 +5,10 @@
       "id": "windows",
       "status": "available",
       "version": "0.1.1",
-      "build": 1,
+      "build": 2,
       "file": "Vidless_0.1.1_x64-setup.exe",
-      "size": 7799767,
-      "sha256": "308d19af9bb8bae911a40aa8df303d0bf40da6d23426bee3fa56c403aa2bcddb",
+      "size": 9696131,
+      "sha256": "922b6be76708049959f6ffba04fe4d910e2a7fe249b45deb0eac11a00a4c6f7a",
       "channels": [
         {
           "id": "github",
@@ -60,6 +60,18 @@
     }
   ],
   "updateNotes": [
+    {
+      "version": "0.1.1",
+      "builds": {
+        "windows": 2
+      },
+      "changes": [
+        {
+          "id": "windows-portable-and-startup-repackage",
+          "text": "重新打包 Windows 安装包与便携版：便携 ZIP 保留单一目录且不再附带无关 DLL；缺少 WebView2 或启动异常时会显示提示而不是静默退出。"
+        }
+      ]
+    },
     {
       "version": "0.1.1",
       "builds": {

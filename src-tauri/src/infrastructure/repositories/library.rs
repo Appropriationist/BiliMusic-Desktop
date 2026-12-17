@@ -247,6 +247,38 @@ impl LibraryRepository {
             .collect()
     }
 
+    /// Remove songs from the saved-library view by clearing every saved
+    /// reference (favorites and local playlists). Downloaded audio and play
+    /// history stay intact; the reusable base track is kept, so losing the
+    /// saved view never wipes listening totals or the local file.
+    pub fn remove_saved(connection: &Connection, ids: &[String]) -> rusqlite::Result<usize> {
+        connection.execute_batch("SAVEPOINT library_remove_saved")?;
+        let result = (|| {
+            let mut removed = 0;
+            for id in ids {
+                removed += connection.execute("DELETE FROM favorites WHERE track_id=?1", [id])?;
+                removed += connection.execute(
+                    "DELETE FROM playlist_items WHERE track_id=?1",
+                    [id],
+                )?;
+            }
+            super::track_cleanup::collect_unreferenced(connection, ids)?;
+            Ok(removed)
+        })();
+        match result {
+            Ok(removed) => {
+                connection.execute_batch("RELEASE library_remove_saved")?;
+                Ok(removed)
+            }
+            Err(cause) => {
+                let _ = connection.execute_batch(
+                    "ROLLBACK TO library_remove_saved; RELEASE library_remove_saved",
+                );
+                Err(cause)
+            }
+        }
+    }
+
     pub fn recent(connection: &Connection, limit: i64) -> rusqlite::Result<Vec<TrackRecord>> {
         let mut statement = connection.prepare(&format!(
             "{} JOIN (SELECT track_id,MAX(played_at) latest_time,MAX(id) latest_id FROM play_history GROUP BY track_id) h ON h.track_id=t.id ORDER BY h.latest_time DESC,h.latest_id DESC LIMIT ?1",
