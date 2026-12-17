@@ -247,7 +247,7 @@ export function FavoriteDestinationDialog({track, onDone, onCancel}: FavoriteDes
                   <small>起个名字，把这首歌作为第一首，同时点亮红心。</small>
                 </span>
               </button>
-              {(lists.length > 0 || canLinked) && (
+              {(lists.length > 0 || (canLinked && folders.length > 0)) && (
                 <div className="favorite-existing">
                   <p>加入已有歌单</p>
                   {lists.map(playlist => (

@@ -10,7 +10,7 @@
 .favorite-destination { display: grid; padding: 4px 22px 22px; }
 .favorite-destination > * + * { margin-top: 10px; }
 .favorite-destination-lead { display: flex; align-items: center; margin: 0 0 2px; color: var(--coral); }
-.favorite-destination-lead > svg { flex: none; margin-right: 12px; }
+.favorite-destination-lead > svg { flex: none; margin-right: 12px; color: var(--coral); }
 .favorite-destination-lead > span { display: grid; min-width: 0; color: var(--ink); }
 .favorite-destination-lead strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-14); font-weight: 600; line-height: 1.5; }
 .favorite-destination-lead small { color: var(--muted); font-size: var(--text-12); line-height: 1.5; }
