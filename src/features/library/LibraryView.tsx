@@ -53,14 +53,14 @@ import {PlaylistDuplicateReview, usePlaylistDuplicateNotice} from './PlaylistDup
 import {canEditPlaylistTracks} from './playlistEditing'
 import type {ImportedEntry, ImportedEntriesSnapshot} from '../../domain/importedEntry'
 
-export type LibraryTab = 'recent' | 'saved' | 'playlists' | 'collections' | 'creators'
+export type LibraryTab = 'recent' | 'playlists' | 'collections' | 'creators'
 export type LibraryScope = 'home' | 'library'
-const homeTabs: TabOption<LibraryTab>[] = [
-  {id: 'recent', label: '最近播放'},
-  {id: 'playlists', label: '歌单'}
-]
+// The home page only carries recently played tracks. Songs that were liked or
+// added to a playlist live in that playlist (including the default 「我喜欢」),
+// so the library has no separate saved-tracks tab.
+const homeTabs: TabOption<LibraryTab>[] = [{id: 'recent', label: '最近播放'}]
 const musicTabs: TabOption<LibraryTab>[] = [
-  {id: 'saved', label: '已收藏'},
+  {id: 'playlists', label: '歌单'},
   {id: 'collections', label: '收藏'},
   {id: 'creators', label: '关注'}
 ]
@@ -102,8 +102,6 @@ export function MusicLibraryView({
   const panel = (pane: LibraryTab, selected: boolean) =>
     pane === 'recent' ? (
       <LibraryView recent active={selected} />
-    ) : pane === 'saved' ? (
-      <LibraryView active={selected} />
     ) : pane === 'playlists' ? (
       <PlaylistsView
         playlists={playlists}
@@ -126,8 +124,8 @@ export function MusicLibraryView({
   if (scrollable)
     return (
       <div className="music-library music-library-inline">
-        <SegmentedTabs tabs={tabs} value={tab} onChange={onTabChange} idPrefix={`${scope}-tab`} panelId={`${scope}-music-panel`} label="我的音乐" className="library-tabs" />
-        <div id={`${scope}-music-panel`} role="tabpanel" aria-labelledby={`${scope}-tab-${tab}`}>
+        {tabs.length > 1 && <SegmentedTabs tabs={tabs} value={tab} onChange={onTabChange} idPrefix={`${scope}-tab`} panelId={`${scope}-music-panel`} label="我的音乐" className="library-tabs" />}
+        <div id={`${scope}-music-panel`} role="tabpanel" aria-labelledby={tabs.length > 1 ? `${scope}-tab-${tab}` : undefined}>
           <div className="segmented-panel" key={tab}>{panel(tab, active)}</div>
         </div>
       </div>

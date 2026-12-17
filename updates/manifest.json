@@ -1,124 +1,138 @@
-{
-  "version": "0.1.1",
-  "platforms": [
-    {
-      "id": "windows",
-      "status": "available",
-      "version": "0.1.1",
-      "build": 2,
-      "file": "Vidless_0.1.1_x64-setup.exe",
-      "size": 9696131,
-      "sha256": "922b6be76708049959f6ffba04fe4d910e2a7fe249b45deb0eac11a00a4c6f7a",
-      "channels": [
-        {
-          "id": "github",
-          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe"
-        },
-        {
-          "id": "github-current",
-          "url": "https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe"
-        }
-      ]
-    },
-    {
-      "id": "android-large",
-      "status": "available",
-      "version": "0.1.1",
-      "build": 1,
-      "file": "Vidless_0.1.1_Android_LargeScreen_universal-selfsigned.apk",
-      "size": 38338945,
-      "sha256": "0627e2eba4453266b6b83a64e878f420e62e6e09d84d5d5b70ba622645b9c072",
-      "channels": [
-        {
-          "id": "github",
-          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/Vidless_0.1.1_Android_LargeScreen_universal-selfsigned.apk"
-        },
-        {
-          "id": "github-current",
-          "url": "https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_Android_LargeScreen_universal-selfsigned.apk"
-        }
-      ]
-    },
-    {
-      "id": "android",
-      "status": "available",
-      "version": "0.1.1",
-      "build": 1,
-      "file": "Vidless_0.1.1_Android_arm64-selfsigned.apk",
-      "size": 23929080,
-      "sha256": "caa5ff35c7477d99345b07fbcd5dec2d07ba486ede3820a38c46a9f5874eb1e7",
-      "channels": [
-        {
-          "id": "github",
-          "url": "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/Vidless_0.1.1_Android_arm64-selfsigned.apk"
-        },
-        {
-          "id": "github-current",
-          "url": "https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_Android_arm64-selfsigned.apk"
-        }
-      ]
-    }
-  ],
-  "updateNotes": [
-    {
-      "version": "0.1.1",
-      "builds": {
-        "windows": 2
-      },
-      "changes": [
-        {
-          "id": "windows-portable-and-startup-repackage",
-          "text": "重新打包 Windows 安装包与便携版：便携 ZIP 保留单一目录且不再附带无关 DLL；缺少 WebView2 或启动异常时会显示提示而不是静默退出。"
-        }
-      ]
-    },
-    {
-      "version": "0.1.1",
-      "builds": {
-        "windows": 1,
-        "android": 1,
-        "android-large": 1
-      },
-      "changes": [
-        {
-          "id": "source-expired-auto-skip",
-          "text": "B 站视频失效（404）时自动跳过并切到下一首；普通歌单和喜欢列表更换视频后，播放器立即使用新视频。"
-        },
-        {
-          "id": "mobile-nav-back-stack",
-          "text": "手机底部导航自适应列宽，搜索页和歌曲版本页补齐返回路径，系统返回先回搜索结果。"
-        }
-      ]
-    },
-    {
-      "version": "0.1.0",
-      "builds": {
-        "windows": 1,
-        "android-large": 1,
-        "android": 1
-      },
-      "changes": [
-        {
-          "id": "playlist-shuffle-order",
-          "text": "歌单菜单新增「打乱歌单」，可随机重排当前歌单的保存顺序并尽量把同一歌手的歌穿插开。"
-        },
-        {
-          "id": "lyric-title-artist-ranking",
-          "text": "歌词搜索：歌手正确的候选优先，歌名只差一个字且时长一致的版本会自动匹配。"
-        },
-        {
-          "id": "song-version-edition-and-part-pick",
-          "text": "歌曲版本列表按 Live/卡拉OK 等类型优先排序；多 P 视频播放时优先选带人声的分 P。"
-        },
-        {
-          "id": "windows-package-assets",
-          "text": "首次提供 Windows 安装包与便携版，支持从本仓库的更新清单检查新版本。"
-        },
-        {
-          "id": "android-car-and-phone",
-          "text": "新增 Android 车机 / TV 通用版与 Android 手机 / 平板版 APK，支持后台播放、系统媒体控制和遥控器方向键导航。"
-        }
-      ]
-    }
-  ]
+﻿{
+    "version":  "0.1.1",
+    "platforms":  [
+                      {
+                          "id":  "windows",
+                          "status":  "available",
+                          "version":  "0.1.1",
+                          "build":  3,
+                          "file":  "Vidless_0.1.1_x64-setup.exe",
+                          "size":  9699709,
+                          "sha256":  "5126e4f8d138eed12f25c3d4e147e7e2bbc37c808cff0eddcb6a6fabb8d23505",
+                          "channels":  [
+                                           {
+                                               "id":  "github",
+                                               "url":  "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe"
+                                           },
+                                           {
+                                               "id":  "github-current",
+                                               "url":  "https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe"
+                                           }
+                                       ]
+                      },
+                      {
+                          "id":  "android-large",
+                          "status":  "available",
+                          "version":  "0.1.1",
+                          "build":  1,
+                          "file":  "Vidless_0.1.1_Android_LargeScreen_universal-selfsigned.apk",
+                          "size":  38363521,
+                          "sha256":  "4c3b0c720165b08c231caeefc88b87ae321e514bc25d92d773427ef2c6131f98",
+                          "channels":  [
+                                           {
+                                               "id":  "github",
+                                               "url":  "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/Vidless_0.1.1_Android_LargeScreen_universal-selfsigned.apk"
+                                           },
+                                           {
+                                               "id":  "github-current",
+                                               "url":  "https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_Android_LargeScreen_universal-selfsigned.apk"
+                                           }
+                                       ]
+                      },
+                      {
+                          "id":  "android",
+                          "status":  "available",
+                          "version":  "0.1.1",
+                          "build":  1,
+                          "file":  "Vidless_0.1.1_Android_arm64-selfsigned.apk",
+                          "size":  23941368,
+                          "sha256":  "dd2be3eb2577db996e96efa629f8f74aa4ec7326853d9a11602c033c9d323f6c",
+                          "channels":  [
+                                           {
+                                               "id":  "github",
+                                               "url":  "https://github.com/Appropriationist/BiliMusic-Desktop/releases/download/v0.1.1/Vidless_0.1.1_Android_arm64-selfsigned.apk"
+                                           },
+                                           {
+                                               "id":  "github-current",
+                                               "url":  "https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_Android_arm64-selfsigned.apk"
+                                           }
+                                       ]
+                      }
+                  ],
+    "updateNotes":  [
+                        {
+                            "changes":  [
+                                            {
+                                                "id":  "ui-library-tabs-and-actions",
+                                                "text":  "首页只保留最近播放；音乐库改为歌单 / 收藏 / 关注，把「已收藏的歌曲」并入歌单里的「我喜欢」。搜索歌曲可在行内更多菜单中移出本次结果；整理歌单/收藏保存后显示「已保存新顺序」；窄窗口下从更多菜单进入「更换视频」；下载列表的更多菜单可打开删除文件 / 删除记录确认；Android 两版分别显示为「Vidless 手机版」「Vidless 车机版」。"
+                                            }
+                                        ],
+                            "builds":  {
+                                           "windows":  3,
+                                           "android":  1,
+                                           "android-large":  1
+                                       },
+                            "version":  "0.1.1"
+                        },
+                        {
+                            "version":  "0.1.1",
+                            "builds":  {
+                                           "windows":  2
+                                       },
+                            "changes":  [
+                                            {
+                                                "id":  "windows-portable-and-startup-repackage",
+                                                "text":  "重新打包 Windows 安装包与便携版：便携 ZIP 保留单一目录且不再附带无关 DLL；缺少 WebView2 或启动异常时会显示提示而不是静默退出。"
+                                            }
+                                        ]
+                        },
+                        {
+                            "version":  "0.1.1",
+                            "builds":  {
+                                           "windows":  1,
+                                           "android":  1,
+                                           "android-large":  1
+                                       },
+                            "changes":  [
+                                            {
+                                                "id":  "source-expired-auto-skip",
+                                                "text":  "B 站视频失效（404）时自动跳过并切到下一首；普通歌单和喜欢列表更换视频后，播放器立即使用新视频。"
+                                            },
+                                            {
+                                                "id":  "mobile-nav-back-stack",
+                                                "text":  "手机底部导航自适应列宽，搜索页和歌曲版本页补齐返回路径，系统返回先回搜索结果。"
+                                            }
+                                        ]
+                        },
+                        {
+                            "version":  "0.1.0",
+                            "builds":  {
+                                           "windows":  1,
+                                           "android-large":  1,
+                                           "android":  1
+                                       },
+                            "changes":  [
+                                            {
+                                                "id":  "playlist-shuffle-order",
+                                                "text":  "歌单菜单新增「打乱歌单」，可随机重排当前歌单的保存顺序并尽量把同一歌手的歌穿插开。"
+                                            },
+                                            {
+                                                "id":  "lyric-title-artist-ranking",
+                                                "text":  "歌词搜索：歌手正确的候选优先，歌名只差一个字且时长一致的版本会自动匹配。"
+                                            },
+                                            {
+                                                "id":  "song-version-edition-and-part-pick",
+                                                "text":  "歌曲版本列表按 Live/卡拉OK 等类型优先排序；多 P 视频播放时优先选带人声的分 P。"
+                                            },
+                                            {
+                                                "id":  "windows-package-assets",
+                                                "text":  "首次提供 Windows 安装包与便携版，支持从本仓库的更新清单检查新版本。"
+                                            },
+                                            {
+                                                "id":  "android-car-and-phone",
+                                                "text":  "新增 Android 车机 / TV 通用版与 Android 手机 / 平板版 APK，支持后台播放、系统媒体控制和遥控器方向键导航。"
+                                            }
+                                        ]
+                        }
+                    ]
 }

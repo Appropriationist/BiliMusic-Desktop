@@ -22,6 +22,7 @@ import {
   Download,
   ListPlus,
   LoaderCircle,
+  MoreHorizontal,
   Play,
   Plus,
   RefreshCw,
@@ -59,6 +60,11 @@ import {accountEpoch} from '../../services/accountScope'
 import './song-list.css'
 
 type ResolvedSong = {song: CatalogSong; version: SongVersion; track: Track}
+
+// Rows taken out of the search results. A catalogue entry is only search
+// metadata here (not a download, like or playlist item), so the removal is a
+// session-local view choice and can be undone from the results themselves.
+const ignoredCatalogRows = new Set<string>()
 
 /** Resolve each selected catalogue song to its best playable upload. */
 async function resolveSongs(songs: CatalogSong[], current: () => boolean): Promise<{tracks: Track[]; failed: number}> {
@@ -142,6 +148,7 @@ export function SongList({
     setSelecting(false)
     setSelectedIds(new Set())
     setSelectionMessage(null)
+    ignoredCatalogRows.clear()
   }, [trimmed])
   const queryScope = `text:${trimmed}`
   const client = useQueryClient()
@@ -267,15 +274,29 @@ export function SongList({
     this person is not on": a duet partner, a cover credited to someone else, the
     same-named song. Filtering accomplishes that and needs no request at all.
   */
-  const visible = songTitlesOnly
+  const filtered = songTitlesOnly
     ? items.filter(song => {
         // Compare the song title, not the artist: this filter exists for the query
         // that names a song rather than a performer.
         const title = song.name.trim()
         const wanted = trimmed.trim()
-        return title === wanted || title.replace(/\s*[(（].*$/, '') === wanted
+        const withoutSuffix = title.indexOf('(') >= 0 ? title.slice(0, title.indexOf('(')).trimEnd() : title.indexOf('（') >= 0 ? title.slice(0, title.indexOf('（')).trimEnd() : title
+        return title === wanted || withoutSuffix === wanted
       })
     : items
+  const visible = filtered.filter(song => !ignoredCatalogRows.has(song.id))
+  const hiddenCount = filtered.length - visible.length
+  const hideSong = (song: CatalogSong) => {
+    ignoredCatalogRows.add(song.id)
+    setSelectedIds(existing => {
+      const next = new Set(existing)
+      next.delete(song.id)
+      return next
+    })
+  }
+  const unhideSongs = () => {
+    ignoredCatalogRows.clear()
+  }
   const selectedSongs = visible.filter(song => selectedIds.has(song.id))
   const selectedCount = selectedSongs.length
   const toggleSong = (id: string) =>
@@ -340,6 +361,7 @@ export function SongList({
 
   return (
     <div className="song-list">
+      <div className="song-list-sticky">
       <div className="song-list-bar">
         <span className="song-list-count">
           {songTitlesOnly ? '同名歌曲 · ' : ''}
@@ -406,7 +428,16 @@ export function SongList({
           )}
         </div>
       )}
-      {selecting && <p className="batch-selection-hint song-selection-hint">点击歌名或左侧勾选框选择，再点一次取消；选好后点「完成」退出多选。</p>}
+      {selecting && <p className="batch-selection-hint song-selection-hint">点击歌曲即可选择，再点一次取消；选好后点「完成」退出多选。</p>}
+      </div>
+      {hiddenCount > 0 && (
+        <p className="song-list-hidden-note" role="status">
+          已从结果中移除 {hiddenCount} 首
+          <button type="button" onClick={unhideSongs}>
+            显示已移除的歌曲
+          </button>
+        </p>
+      )}
       <div className="song-list-head" aria-hidden="true">
         <span>#</span>
         <span>歌名</span>
@@ -415,12 +446,12 @@ export function SongList({
         <span>时长</span>
         <span />
       </div>
-      {items.map((song, index) => (
+      {visible.map(song => (
         <SongRow
-          key={`${song.id}:${index}`}
+          key={song.id}
           song={song}
-          index={index}
-          siblings={items}
+          index={items.indexOf(song)}
+          siblings={visible}
           onOpen={() => {
             if (selecting) return
             setOpened(song)
@@ -429,6 +460,7 @@ export function SongList({
           selecting={selecting}
           selected={selectedIds.has(song.id)}
           onToggle={() => toggleSong(song.id)}
+          onRemove={() => hideSong(song)}
         />
       ))}
       {/*
@@ -499,7 +531,8 @@ function SongRow({
   onPlayVersion,
   selecting,
   selected,
-  onToggle
+  onToggle,
+  onRemove
 }: {
   readonly song: CatalogSong
   readonly index: number
@@ -510,6 +543,7 @@ function SongRow({
   readonly selecting: boolean
   readonly selected: boolean
   readonly onToggle: () => void
+  readonly onRemove: () => void
 }) {
   // The row's play button needs the version list, which is one request away. It
   // stays a play-on-open rather than pre-fetching every row: pre-fetching is the
@@ -531,16 +565,13 @@ function SongRow({
     }
   }
   /*
-    Right-click opens a menu on this row.
+    Right-click or the row's "more" button opens the same menu. It can play the
+    song, keep it in a playlist, or take it out of these results.
 
-    The menu offers the two things a search result is for — play it, or keep it —
-    and nothing else: a catalogue row is a song, not an upload, so there is no
-    "remove", no metadata to edit, and no queue position to show.
-
-    Keeping a song means resolving its best upload first, because a playlist entry
-    needs a BV number and the catalogue has none. That lookup runs when the item is
-    chosen, never when the menu opens: a menu that fetched per row would fire a
-    request just for hovering.
+    A catalogue entry is search metadata, not a saved song or a file: "remove
+    from results" only hides this row for the current session. It does not
+    delete downloads, likes, playlists or play history. Keeping a song still
+    resolves its best upload only when that item is chosen.
   */
   const [menuAt, setMenuAt] = useState<{x: number; y: number} | null>(null)
   const addToPlaylist = async () => {
@@ -585,6 +616,10 @@ function SongRow({
           busy={adding}
           error={addError}
           onClose={() => setMenuAt(null)}
+          onRemove={() => {
+            onRemove()
+            setMenuAt(null)
+          }}
           onPlay={() => {
             setMenuAt(null)
             void playBest()
@@ -616,6 +651,21 @@ function SongRow({
           <ChevronRight size={15} />
         </span>
       </button>
+      {!selecting && (
+        <button
+          type="button"
+          className="song-list-more"
+          aria-label={`${song.name} 更多操作`}
+          aria-haspopup="menu"
+          title="更多操作"
+          onClick={event => {
+            const rect = event.currentTarget.getBoundingClientRect()
+            setMenuAt({x: rect.right, y: rect.bottom + 6})
+          }}
+        >
+          <MoreHorizontal size={17} />
+        </button>
+      )}
       {!selecting && (
         <button
           type="button"
@@ -886,6 +936,7 @@ function SongRowMenu({
   busy,
   error,
   onClose,
+  onRemove,
   onPlay,
   onAdd
 }: {
@@ -895,6 +946,7 @@ function SongRowMenu({
   /** The last failure, shown in place so a rejected command is not silent. */
   readonly error: string
   readonly onClose: () => void
+  readonly onRemove: () => void
   readonly onPlay: () => void
   readonly onAdd: () => void
 }) {
@@ -938,6 +990,10 @@ function SongRowMenu({
       <button type="button" role="menuitem" disabled={busy} onClick={onAdd}>
         <ListPlus size={15} />
         {busy ? '正在解析…' : '加入歌单…'}
+      </button>
+      <button type="button" role="menuitem" className="song-row-menu-danger" onClick={onRemove}>
+        <X size={15} />
+        从搜索结果移除
       </button>
     </div>
   )

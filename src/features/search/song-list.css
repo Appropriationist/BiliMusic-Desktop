@@ -176,12 +176,14 @@
 }
 
 /* ---- Song row: a clickable line that opens the version page ---- */
-.song-list-row { display: grid; grid-template-columns: minmax(0, 1fr) 46px; align-items: center; border-radius: 10px; transition: background 140ms ease; }
+.song-list-row { display: grid; grid-template-columns: minmax(0, 1fr) 36px 46px; align-items: center; border-radius: 10px; transition: background 140ms ease; }
 .song-list-row:hover { background: var(--panel-raised); }
 .song-list-main { display: grid; grid-template-columns: 46px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) 62px 24px; align-items: center; gap: 12px; width: 100%; padding: 8px 4px 8px 10px; color: inherit; background: transparent; border: 0; text-align: left; cursor: pointer; }
 .song-list-title small { color: var(--muted); font-size: var(--text-10-5); }
 .song-list-go { display: grid; place-items: center; color: var(--faint); }
 .song-list-row:hover .song-list-go { color: var(--cyan); }
+.song-list-more { display: grid; place-items: center; width: 36px; height: 40px; padding: 0; color: var(--muted); background: transparent; border: 0; border-radius: 9px; cursor: pointer; }
+.song-list-more:hover, .song-list-more:focus-visible { color: var(--ink); background: var(--panel-raised); }
 .song-list-play { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; margin-right: 8px; color: var(--base); background: var(--cyan); border: 0; border-radius: 50%; cursor: pointer; transition: background 120ms ease; }
 .song-list-play:disabled { opacity: .32; cursor: default; }
 .song-list-play:hover:not(:disabled) { background: color-mix(in srgb, var(--cyan) 86%, var(--ink)); }
@@ -196,10 +198,18 @@
   white-space: nowrap; cursor: pointer;
 }
 .song-list-select-toggle[aria-pressed="true"] { color: var(--cyan); border-color: var(--cyan); background: var(--panel-raised); }
-.song-list-bar { flex-wrap: wrap; }
+.song-list-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  margin: 0 10px 6px;
+  padding-top: 2px;
+  background: var(--base);
+}
+.song-list-sticky .song-list-bar { padding: 0 0 8px; }
 .song-list-selection {
   display: flex; flex-wrap: wrap; align-items: center;
-  padding: 8px 10px; margin: 0 0 6px; background: var(--panel-raised);
+  padding: 8px 10px; margin: 0; background: var(--panel-raised);
   border: 1px solid var(--line); border-radius: 10px;
 }
 .song-list-selection > button {
@@ -214,6 +224,7 @@
 .song-selection-message { flex: 1 0 100%; margin: 0; padding: 2px 4px; color: var(--cyan); font-size: var(--text-11-5); }
 .song-selection-message.error { color: var(--coral); }
 .song-selection-hint { padding-bottom: 4px; }
+.song-list-sticky .song-selection-hint { margin: 6px 2px 0; }
 .song-list-row.selecting { grid-template-columns: minmax(0, 1fr); padding: 0; }
 .song-list-row.selecting .song-list-main { grid-template-columns: 22px 24px 46px minmax(0, 2.2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) 62px 24px; }
 .song-list-row.selecting:hover { background: transparent; }
@@ -225,6 +236,9 @@
 .song-list-check { display: grid; place-items: center; color: var(--muted); }
 .song-list-row.selecting[data-selected] .song-list-check { color: var(--cyan); }
 .song-list-row.selecting .song-list-go { display: none; }
+.song-list-hidden-note { display: flex; flex-wrap: wrap; align-items: center; margin: 0 10px 6px; color: var(--muted); font-size: var(--text-11-5); }
+.song-list-hidden-note button { margin: 4px 0 4px 10px; padding: 4px 8px; color: var(--cyan); background: transparent; border: 0; border-radius: 6px; font: inherit; text-decoration: underline; cursor: pointer; }
+.song-list-hidden-note button:hover { background: var(--panel-raised); }
 @media (max-width: 620px) {
   .song-list-row.selecting .song-list-main { grid-template-columns: 22px 42px minmax(0, 1fr) 18px; gap: 8px; padding: 8px; }
   .song-list-row.selecting .song-list-main > .song-list-artist { grid-column: 3; }
@@ -453,6 +467,7 @@
 .song-row-menu button:hover:not(:disabled) {
   background: var(--panel-raised);
 }
+.song-row-menu button.song-row-menu-danger { color: var(--coral); }
 
 .song-row-menu button:disabled {
   opacity: 0.55;

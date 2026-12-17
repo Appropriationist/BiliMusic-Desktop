@@ -1,4 +1,4 @@
-# Vidless
+﻿# Vidless
 
 **Listen to the video. No picture.**
 
@@ -84,6 +84,7 @@ Windows 安装包未进行商业代码签名。下载后如遇 Windows 安全提
 
 - Android 8.0（API 26）及以上；需要 Android System WebView 91+。
 - 包名：`app.bilimusic.mobile`。
+- 启动器名称：**Vidless 手机版**；首页只保留「最近播放」，音乐库为「歌单 / 收藏 / 关注」，红心歌曲位于歌单里的「我喜欢」。
 - 首次安装需允许「安装未知来源应用」。
 
 ### Android 大屏 / 车机（ARM64 + ARMv7）
@@ -92,12 +93,17 @@ Windows 安装包未进行商业代码签名。下载后如遇 Windows 安全提
 
 - 同一个 APK 同时支持 ARM64 与 ARMv7，适配普通 Android 车机、TV 和大屏。
 - 包名：`app.bilimusic.large`，可与手机版同时安装。
+- 启动器名称：**Vidless 车机版**；界面固定横屏，锁屏、车机与 TV 桌面各有独立图标名称，避免和手机版混淆。
 - 需要 Android 8.0 及以上；界面按 Chromium 66 的 WebView 能力做兼容，建议 WebView 91+。
+- **两个包的区别**：`arm64-selfsigned.apk` 是手机专用版，只有 ARM64、跟随设备横竖屏；`universal-selfsigned.apk` 是车机 / 大屏专用版，包含 ARM64 与 ARMv7，启动后锁定横屏并面向遥控器方向键设计。两个包包名不同（`app.bilimusic.mobile` / `app.bilimusic.large`），可同时安装；手机用手机版，车机用大屏版。发布目录只保留这两个已签名 APK，未签名的 `aligned.apk` / `*-unsigned.apk` 与 `.idsig` 是构建中间产物，不用于安装。
 
 > 安装包未使用商业代码签名：Windows 首次运行可能出现 SmartScreen 提示；Android 包使用开发签名证书。完整发布说明见 [`docs/releases/0.1.1.md`](docs/releases/0.1.1.md)。
 
 ## 0.1.1 更新摘要
 
+- 首页只保留最近播放；音乐库改为「歌单 / 收藏 / 关注」，红心歌曲归入歌单里的「我喜欢」。
+- 搜索结果可从行内更多菜单移出本次搜索并恢复；下载列表的更多菜单可打开删除文件 / 删除记录；整理歌单后显示「已保存新顺序」。
+- 桌面窄窗口下从 Dock 的更多菜单进入「更换视频」；Android 两版分别显示为「Vidless 手机版」「Vidless 车机版」，覆盖安装沿用原包名与签名。
 - 播放地址失效（B 站 `-404` / `62002`）时自动跳过到下一首，不再卡在错误上。
 - 更换视频源后，队列和当前曲目立即刷新；播放中从头衔接，暂停时保留暂停状态。
 - 手机底部导航由固定四列改为按入口数自适应，五个入口不再换行遮挡。

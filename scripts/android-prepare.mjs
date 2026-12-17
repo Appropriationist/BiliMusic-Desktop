@@ -92,3 +92,13 @@ if (largeScreen) {
   await cp(new URL('MainActivity.kt', startup), new URL('java/app/bilimusic/large/MainActivity.kt', base))
   await cp(new URL('webview_preflight.xml', startup), new URL('res/values/webview_preflight.xml', base))
 }
+
+// Both editions can be installed on one Android device. Give their launcher
+// labels distinct names so the car build is not another icon called "Vidless".
+const editionLabel = largeScreen ? 'Vidless 车机版' : 'Vidless 手机版'
+const stringsFile = new URL('res/values/strings.xml', base)
+let strings = await readFile(stringsFile, 'utf8')
+strings = strings.replace(/(<string name="app_name">)[^<]*(<\/string>)/, `$1${editionLabel}$2`)
+strings = strings.replace(/(<string name="main_activity_title">)[^<]*(<\/string>)/, `$1${editionLabel}$2`)
+await writeFile(stringsFile, strings)
+console.log(`Android: launcher label is ${editionLabel}.`)

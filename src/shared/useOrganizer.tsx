@@ -18,6 +18,7 @@ export function useOrganizer(items: OrganizeItem[], label: string, options: {sav
   const [draft, setDraft] = useState<Draft>()
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('')
+  const [saved, setSaved] = useState(false)
   const operation = useRef<Draft | undefined>(undefined)
   const drag = useRef<ReturnType<typeof startListDrag<Drop>>>(undefined)
   const draggedId = useRef<string | undefined>(undefined)
@@ -31,6 +32,11 @@ export function useOrganizer(items: OrganizeItem[], label: string, options: {sav
     setError('')
     setBusy(false)
   }
+  useEffect(() => {
+    if (!saved) return
+    const timer = window.setTimeout(() => setSaved(false), 2400)
+    return () => window.clearTimeout(timer)
+  }, [saved])
   useEffect(() => {
     window.addEventListener('bilimusic-account-changing', cancel)
     return () => {
@@ -50,6 +56,7 @@ export function useOrganizer(items: OrganizeItem[], label: string, options: {sav
     const next = {items, expected: options.expected ?? items.map(item => item.id), epoch: accountEpoch()}
     operation.current = next
     setDraft(next)
+    setSaved(false)
     setError('')
   }
   const finish = async () => {
@@ -75,7 +82,10 @@ export function useOrganizer(items: OrganizeItem[], label: string, options: {sav
         const changes = rankChanges(ordered, query.data?.preferences || [])
         if (changes.length) await savePreferences(changes)
       }
-      if (current()) cancel()
+      if (current()) {
+        cancel()
+        setSaved(true)
+      }
     } catch (cause) {
       if (current()) setError(commandErrorMessage(cause))
     } finally {
@@ -227,7 +237,11 @@ export function useOrganizer(items: OrganizeItem[], label: string, options: {sav
       </span>
     ),
     /** Visible instruction shown while the draft is active (the labels are icons otherwise). */
-    hint: draft ? (
+    hint: saved ? (
+      <p className="organizer-hint organizer-saved" role="status">
+        已保存新顺序
+      </p>
+    ) : draft ? (
       <p className="organizer-hint" role="status">
         按住行末的「拖动」手柄上下拖动调整顺序，松开后点「完成」保存。
       </p>

@@ -280,8 +280,8 @@ export function App() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the embedded view must clear the search focus in the same layout pass; deferring it would flash the focused field.
     setSearchFocused(false)
   }, [embeddedView])
-  const [libraryTab, setLibraryTab] = useState<'recent' | 'saved' | 'playlists' | 'collections' | 'creators'>('recent')
-  const [musicTab, setMusicTab] = useState<'recent' | 'saved' | 'playlists' | 'collections' | 'creators'>('saved')
+  const [libraryTab, setLibraryTab] = useState<'recent' | 'playlists' | 'collections' | 'creators'>('recent')
+  const [musicTab, setMusicTab] = useState<'recent' | 'playlists' | 'collections' | 'creators'>('playlists')
   const [query, setQuery] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
   const searchOrigin = useRef(HOME_NAV)
@@ -982,6 +982,24 @@ export function App() {
             <Volume2 size={18} />
             <RangeControl data-playback-space-range aria-label="音量" min="0" max="1" step="0.01" value={volume} onChange={event => setVolume(Number(event.target.value))} />
             {!isMobile && current && <ExtensionCommands placement="player.toolbar" getSelection={() => ({tracks: [current]})} />}
+            {current && current.source.provider === 'bilibili' && (
+              <ActionMenu label="更多播放操作" triggerClassName="dock-tools-more">
+                {close => (
+                  <>
+                    <button
+                      role="menuitem"
+                      onClick={() => {
+                        close()
+                        setReplacingCurrent(current)
+                      }}
+                    >
+                      <RefreshCw size={16} />
+                      更换视频
+                    </button>
+                  </>
+                )}
+              </ActionMenu>
+            )}
           </div>
         )}
         {expanded && tabletPlayer && <div id="lyrics-tablet-dock-actions" className="lyrics-dock-actions" />}
@@ -1020,6 +1038,7 @@ export function App() {
                       openSearch()
                       return
                     }
+                    if (label === '音乐库') setMusicTab('playlists')
                     setActiveNav(label)
                     if (label === '我的' && syncAttention) {
                       revealSync()
@@ -1390,7 +1409,7 @@ export function App() {
                       </div>
                       <button
                         onClick={() => {
-                          setMusicTab('recent')
+                          setMusicTab('playlists')
                           setActiveNav('音乐库')
                         }}
                       >

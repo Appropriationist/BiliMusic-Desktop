@@ -67,6 +67,15 @@
   :root[data-platform="desktop"] .app-shell .dock-tools .dock-replace-video,
   :root[data-platform="desktop"] .desktop-lyrics-surface .dock-tools .dock-replace-video { display:none; }
  }
+ :root[data-platform="desktop"] .dock-tools .dock-tools-more.action-menu-trigger {
+  display:none;place-items:center;width:34px;min-width:34px;height:36px;min-height:36px;padding:0;border:0;border-radius:9px;
+  background:transparent;color:var(--muted);
+ }
+ :root[data-platform="desktop"] .dock-tools .dock-tools-more.action-menu-trigger:hover,
+ :root[data-platform="desktop"] .dock-tools .dock-tools-more.action-menu-trigger[aria-expanded="true"] { color:var(--ink); }
+ @media(max-width:720px) {
+  :root[data-platform="desktop"] .dock-tools .dock-tools-more.action-menu-trigger { display:grid; }
+ }
  :root[data-platform="desktop"] :is(.app-shell,.desktop-lyrics-surface) .dock-tools>svg,:root[data-platform="desktop"] :is(.app-shell,.desktop-lyrics-surface) .dock-tools>input { display:none; }
  :root[data-platform="desktop"] .app-shell .queue-drawer { bottom:calc(92px + var(--desktop-nav-height)); }
 }

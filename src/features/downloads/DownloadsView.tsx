@@ -208,7 +208,11 @@ export function DownloadsView({active = true, filter = 'all', removal, onNotice,
                           one is not on disk yet, so "下载歌曲" is still meaningful
                           there.
                         */
-                        if (track) showTrackMenu(event, track, undefined, playableTracks, {downloaded: completed})
+                        if (track)
+                          showTrackMenu(event, track, undefined, playableTracks, {
+                            downloaded: completed,
+                            removeTrack: canRemove ? {label: '删除下载…', run: () => removalState.request([item])} : undefined
+                          })
                       }
                 }
               >
@@ -238,7 +242,7 @@ export function DownloadsView({active = true, filter = 'all', removal, onNotice,
                           <Trash2 size={17} />
                         </button>
                       )}
-                      {track && <TrackMenuButton track={track} tracks={playableTracks} />}
+                      {track && <TrackMenuButton track={track} tracks={playableTracks} actions={{downloaded: completed, removeTrack: canRemove ? {label: '删除下载…', run: () => removalState.request([item])} : undefined}} />}
                     </>
                   )}
                 </div>

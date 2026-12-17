@@ -29,6 +29,7 @@
   font-size:var(--text-12);line-height:1.55;
   background:var(--panel-raised);border-radius:8px;
 }
+.organizer-hint.organizer-saved { color:var(--cyan); }
 [data-order-list] [data-order-row][data-order-dragging] {
   z-index:3;pointer-events:none;
   transform:translate3d(var(--order-drag-x,0px),var(--order-drag-y,0px),0);

@@ -13,7 +13,7 @@ test('search results toggle selection from the whole song row and expose visible
   assert.match(catalog, /下载所选/)
   assert.match(catalog, /加入歌单/)
   assert.match(catalog, /下一首播放/)
-  assert.match(catalog, /点击歌名或左侧勾选框选择/)
+  assert.match(catalog, /点击歌曲即可选择，再点一次取消/)
   assert.match(catalog, /取消选择/)
 })
 
@@ -29,13 +29,36 @@ test('video search has a batch toolbar and selection changes the row action', ()
 test('home and music library use distinct visible tab sets', () => {
   const library = readFileSync('src/features/library/LibraryView.tsx', 'utf8')
   assert.match(library, /id: 'recent', label: '最近播放'/)
-  assert.match(library, /id: 'playlists', label: '歌单'/)
-  assert.match(library, /id: 'saved', label: '已收藏'/)
+  const home = library.match(/const homeTabs:[^=]+=\s*\[([\s\S]*?)\]/)?.[1] ?? ''
+  const music = library.match(/const musicTabs:[^=]+=\s*\[([\s\S]*?)\]/)?.[1] ?? ''
+  assert.equal((home.match(/id: '/g) ?? []).length, 1)
+  assert.match(home, /id: 'recent', label: '最近播放'/)
+  assert.deepEqual([...music.matchAll(/id: '([^']+)', label: '([^']+)'/g)].map(match => [match[1], match[2]]), [['playlists', '歌单'], ['collections', '收藏'], ['creators', '关注']])
+  assert.doesNotMatch(music, /saved|已收藏/)
   assert.match(library, /id: 'collections', label: '收藏'/)
   assert.match(library, /id: 'creators', label: '关注'/)
   assert.match(library, /scrollable/)
   assert.match(library, /const homeTabs/)
   assert.match(library, /const musicTabs/)
+})
+
+test('search rows offer a reachable remove action that only hides that result', () => {
+  const catalog = readFileSync('src/features/search/SongList.tsx', 'utf8')
+  assert.match(catalog, /className="song-list-more"/)
+  assert.match(catalog, /从搜索结果移除/)
+  assert.match(catalog, /显示已移除的歌曲/)
+  assert.match(catalog, /ignoredCatalogRows\.add\(song\.id\)/)
+  assert.match(catalog, /ignoredCatalogRows\.clear\(\)/)
+  assert.match(catalog, /visible\.map\(song =>/)
+})
+
+test('the organizer shows completion feedback and narrow docks keep replace video in a menu', () => {
+  const organizer = readFileSync('src/shared/useOrganizer.tsx', 'utf8')
+  const layout = readFileSync('src/styles/components/layout.css', 'utf8')
+  const app = readFileSync('src/app/App.tsx', 'utf8')
+  assert.match(organizer, /已保存新顺序/)
+  assert.match(layout, /dock-tools-more\.action-menu-trigger \{ display:grid; \}/)
+  assert.match(app, /triggerClassName="dock-tools-more"/)
 })
 
 test('mobile dock leaves the playback mode wrapper hidden and labels the queue control', () => {
