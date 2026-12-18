@@ -5,10 +5,10 @@
       "id": "windows",
       "status": "available",
       "version": "0.1.1",
-      "build": 4,
+      "build": 5,
       "file": "Vidless_0.1.1_x64-setup.exe",
-      "size": 9700068,
-      "sha256": "97c67a370fa2c7c43d4e9a4f9dfa2e9db8ae3ad765c05bfb90293b601d0456da",
+      "size": 9701410,
+      "sha256": "e854f2c097b2a7069a9fbd525b7f75d46506f089d619d6ab171f52173eda2874",
       "channels": [
         {
           "id": "github",
@@ -60,6 +60,18 @@
     }
   ],
   "updateNotes": [
+    {
+      "version": "0.1.1",
+      "builds": {
+        "windows": 5
+      },
+      "changes": [
+        {
+          "id": "windows-installer-and-portable-only",
+          "text": "Windows 只保留两种下载：安装版 EXE 与免安装 ZIP，停止提供 MSI 和单独的便携 EXE。免安装 ZIP 解压到普通文件夹后双击其中唯一可执行文件即可使用，文件夹内附 README 与 LICENSE；程序本身是单个自包含 EXE，无需额外的 DLL 或模块。"
+        }
+      ]
+    },
     {
       "version": "0.1.1",
       "builds": {

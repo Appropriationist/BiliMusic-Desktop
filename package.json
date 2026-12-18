@@ -52,6 +52,7 @@
     "build:large-screen": "tsc --noEmit && vite build --mode large-screen",
     "android:large-screen": "node scripts/android-local.mjs large-screen",
     "build:updater": "node scripts/build-updater.mjs",
+    "build:windows": "node scripts/build-windows.mjs",
     "release:patch": "uv run scripts/release_patch.py",
     "test:release": "node --test scripts/tests/test_release*.mjs",
     "check:css-compat": "node scripts/css-compat.mjs",

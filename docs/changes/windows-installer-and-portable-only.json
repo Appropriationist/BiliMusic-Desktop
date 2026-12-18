@@ -1,0 +1,8 @@
+{
+  "kind": "changed",
+  "platforms": [
+    "windows"
+  ],
+  "summary": "Windows 分发收敛为安装版 EXE 与免安装 ZIP 两种，停止提供 MSI 和单独的便携 EXE。",
+  "detail": "Windows 官方下载从四种减少为两种：NSIS 安装版 Vidless_*_x64-setup.exe（当前用户安装，可走安装器升级）与免安装或多文件绿色版 Vidless_*_portable_windows_x64.zip（解压到普通文件夹后运行其中唯一的可执行文件，附 README/LICENSE）。新增 npm run build:windows 与 scripts/build-windows.mjs，一次构建只生成 NSIS 安装器和一个便携 ZIP；scripts/package-windows-portable.mjs 不再复制独立便携 exe，并清理输出目录中已下线的 MSI/exe。说明文档列出应用本身为单个自包含可执行文件、不是外部模块化 DLL 架构；README/发布说明同步更新并移除 MSI、便携裸 exe 下载项。构建验证：Windows build 5（0.1.1.5）的安装器与便携 ZIP 仅两种交付物；免安装 ZIP 解压得到单一顶层目录（唯一可执行文件、README、LICENSE），解压后的 EXE 在普通用户权限下启动成功；安装器静默安装后安装目录同样为单个自包含可执行文件与卸载器，不依赖额外 DLL 或模块。"
+}

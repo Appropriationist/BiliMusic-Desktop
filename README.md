@@ -69,14 +69,14 @@ Android 大屏 / 车机（1280×720，横屏触控与遥控器布局）：
 
 ### Windows x64
 
-Windows 安装包未进行商业代码签名。下载后如遇 Windows 安全提示（因文件带下载来源标记），可右键文件 →「属性」→ 勾选「解除锁定」→「确定」，或直接使用下面的 MSI。安装器和程序运行需要系统 `%TEMP%` 目录可写；`%TEMP%` 被安全软件拦截或磁盘已满时，NSIS 安装器会提示无法写入临时文件。
+Windows 只有两种官方下载：**安装版（EXE）** 和 **免安装压缩包（ZIP）**。安装版适合一直使用、希望通过安装器升级的人；ZIP 和普通绿色软件一样，解压后双击文件夹里的 EXE 就能用，不写安装目录、不创建卸载项，适合放到固定文件夹随身带。Windows 11 与较新的 Windows 10 已自带程序运行所需的 WebView2 运行时，便携版不再随附安装器。旧的 MSI 和单独的便携 EXE 已停止提供，不再作为官方下载项。应用程序本身就是一个 EXE：界面、播放与全部功能都打包在这个可执行文件里；文件夹里的 README 和 LICENSE 只是说明与许可，不存在需要一起启动的外部模块。升级时替换新版 ZIP 即可，个人数据在系统用户数据目录中，不受替换程序影响。
+
+Windows 安装包未进行商业代码签名。下载后如遇 SmartScreen 或「Internet 安全设置阻止了一个或多个文件」提示，属于未签名程序的常见提示；可右键文件 →「属性」→ 勾选「解除锁定」→「确定」。安装器和程序运行需要系统 `%TEMP%` 目录可写；`%TEMP%` 被拦截或磁盘已满时，NSIS 安装器会提示无法写入临时文件，此时可改用免安装 ZIP（解压到普通文件夹后运行）。
 
 | 文件 | 说明 |
 | --- | --- |
-| [`Vidless_0.1.1_x64-setup.exe`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe) | NSIS 安装版；当前 Windows 用户安装，不需要管理员权限 |
-| [`Vidless_0.1.1_x64_en-US.msi`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_x64_en-US.msi) | MSI 安装版（替代）；不经过 NSIS 解压流程，适合 `%TEMP%` 不可用的情况 |
-| [`Vidless_0.1.1_portable_windows_x64.zip`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_portable_windows_x64.zip) | 便携版压缩包，解压后进入 `Vidless_0.1.1_portable_windows_x64` 运行 `Vidless_0.1.1_portable.exe` |
-| [`Vidless_0.1.1_portable.exe`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_portable.exe) | 单独下载便携版可执行文件 |
+| [`Vidless_0.1.1_x64-setup.exe`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_x64-setup.exe) | **安装版（推荐初次使用）**；双击按向导安装到当前 Windows 用户，不需要管理员权限，之后从开始菜单启动 |
+| [`Vidless_0.1.1_portable_windows_x64.zip`](https://github.com/Appropriationist/Vidless/releases/download/v0.1.1/Vidless_0.1.1_portable_windows_x64.zip) | **免安装版（绿色版）**；用 Windows 自带的解压或 7-Zip / WinRAR 解压到普通文件夹，再双击其中的 `Vidless_0.1.1_portable_windows_x64/Vidless_0.1.1_portable.exe`；不要直接在压缩包里双击 |
 
 ### Android 手机 / 平板（ARM64）
 
@@ -97,10 +97,12 @@ Windows 安装包未进行商业代码签名。下载后如遇 Windows 安全提
 - 需要 Android 8.0 及以上；界面按 Chromium 66 的 WebView 能力做兼容，建议 WebView 91+。
 - **两个包的区别**：`arm64-selfsigned.apk` 是手机专用版，只有 ARM64、跟随设备横竖屏；`universal-selfsigned.apk` 是车机 / 大屏专用版，包含 ARM64 与 ARMv7，启动后锁定横屏并面向遥控器方向键设计。两个包包名不同（`app.bilimusic.mobile` / `app.bilimusic.large`），可同时安装；手机用手机版，车机用大屏版。发布目录只保留这两个已签名 APK，未签名的 `aligned.apk` / `*-unsigned.apk` 与 `.idsig` 是构建中间产物，不用于安装。
 
-> 安装包未使用商业代码签名：Windows 首次运行可能出现 SmartScreen 提示；Android 包使用开发签名证书。完整发布说明见 [`docs/releases/0.1.1.md`](docs/releases/0.1.1.md)。
+> 安装包未使用商业代码签名：Windows 首次运行可能出现 SmartScreen 提示；Android 包使用开发签名证书。完整发布说明见 [`docs/releases/0.1.1.md`](docs/releases/0.1.1.md)。Windows 安装器启动时要求 `%TEMP%` 可写；临时目录被拦截或磁盘已满时，请直接用免安装 ZIP，不必改动系统设置。
 
 ## 0.1.1 更新摘要
 
+- **Windows 只保留两种下载**：安装版 `Vidless_0.1.1_x64-setup.exe` 与免安装 `Vidless_0.1.1_portable_windows_x64.zip`；免安装版解压后双击文件夹里唯一的 EXE 即可用，已停止提供 MSI 和单独的便携 EXE。
+- Windows build 5（`0.1.1.5`）同时把上一轮末尾的下载页短屏布局修复带入桌面端。
 - 点未点亮的红心会先弹出统一的「喜欢这首歌」去向选择：仅喜欢、加入已有歌单或新建歌单并加入；PC、手机 / 平板、车机同一流程，已点亮的红心一键取消喜欢。
 - 手机下载空态图标不再能被长按拖起，空态图标、标题和说明在短屏手机上也完整居中可见；歌单侧栏的「整理歌单」「整理收藏」文字不再压住加号按钮，竖屏触摸目标更适合手指操作。
 - 车机搜索进入时默认选中「歌曲」而非视频；提交普通关键词保持当前搜索类型，清空回到歌曲，只有粘贴视频 / BV 链接才切到视频。
